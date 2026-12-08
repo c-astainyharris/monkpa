@@ -2,13 +2,19 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
 type ApiListing = {
   id: string;
+  title: string;
+  description?: string;
+  priceAmount?: string | number;
+  currency?: string;
+  pricePeriod?: string;
+  status?: string;
+  verificationLevel?: string;
   category?: string | { label?: string };
   community?: {
     name?: string;
     district?: { name?: string; county?: { name?: string } };
   } | null;
   media?: Array<{ secureUrl?: string | null; url?: string }>;
-  [key: string]: unknown;
 };
 
 function normalizeListing(raw: ApiListing) {
