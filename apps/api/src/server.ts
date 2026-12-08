@@ -1,4 +1,5 @@
-import 'dotenv/config'; import express,{Request,Response,NextFunction} from 'express'; import cors from 'cors'; import helmet from 'helmet'; import {PrismaClient,ListingStatus} from '@prisma/client'; import {z} from 'zod'; import {randomUUID} from 'node:crypto';
+import dotenv from 'dotenv'; import path from 'node:path'; import {fileURLToPath} from 'node:url'; import express,{Request,Response,NextFunction} from 'express'; import cors from 'cors'; import helmet from 'helmet'; import {PrismaClient,ListingStatus} from '@prisma/client'; import {z} from 'zod'; import {randomUUID} from 'node:crypto';
+const currentDir=path.dirname(fileURLToPath(import.meta.url)); dotenv.config({path:path.resolve(currentDir,'../../../.env')});
 const app=express(); const prisma=new PrismaClient(); const port=Number(process.env.PORT||8000);
 const jsonSafe=(value:any):any=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='bigint'?v.toString():v));
 app.use(helmet()); app.use(cors({origin:process.env.WEB_ORIGIN||'http://localhost:5173'})); app.use(express.json({limit:'1mb'}));
