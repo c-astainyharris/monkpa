@@ -1,0 +1,387 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Select Location — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[430px] mx-auto bg-light-surface pb-[92px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../homepage/Homepage.html" class="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Back to Homepage">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Select location</h1>
+      </div>
+      <button id="resetLocationBtn" type="button" class="font-label text-label-md text-light-primary px-gutter-sm py-gutter-xs" data-design-text-token="label-md">Reset</button>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-lg px-gutter-md pt-gutter-md">
+
+      <!-- Quick Search Filter -->
+      <section class="flex flex-col gap-gutter-xs">
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Filter communities or counties</span>
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined absolute left-gutter-md text-light-on-surface-variant text-[20px]" aria-hidden="true">search</span>
+            <input id="locationFilterInput" type="search" placeholder="Type Red Light, ELWA, Sinkor, Kakata..." class="w-full min-h-[44px] pl-[44px] pr-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+          </div>
+        </label>
+      </section>
+
+      <!-- Guided 3-Level Selector: County -> District -> Community -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md" aria-labelledby="guided-heading">
+        <h2 id="guided-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">County → District → Community</h2>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">1. County (all 15 counties)</span>
+          <select id="countySelect" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Any">Any county in Liberia</option>
+            <option value="Montserrado" selected>Montserrado County</option>
+            <option value="Margibi">Margibi County</option>
+            <option value="Bong">Bong County</option>
+            <option value="Nimba">Nimba County</option>
+            <option value="Grand Bassa">Grand Bassa County</option>
+            <option value="Lofa">Lofa County</option>
+            <option value="Bomi">Bomi County</option>
+            <option value="Grand Cape Mount">Grand Cape Mount County</option>
+            <option value="Gbarpolu">Gbarpolu County</option>
+            <option value="Grand Gedeh">Grand Gedeh County</option>
+            <option value="Grand Kru">Grand Kru County</option>
+            <option value="Maryland">Maryland County</option>
+            <option value="River Cess">River Cess County</option>
+            <option value="River Gee">River Gee County</option>
+            <option value="Sinoe">Sinoe County</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">2. District</span>
+          <select id="districtSelect" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Any">Any district</option>
+            <option value="Paynesville" selected>Paynesville</option>
+            <option value="Greater Monrovia">Greater Monrovia</option>
+            <option value="Gardnersville">Gardnersville</option>
+            <option value="Bushrod Island">Bushrod Island</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">3. Community</span>
+          <select id="communitySelect" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Any" selected>Any community</option>
+            <option value="Red Light">Red Light</option>
+            <option value="ELWA">ELWA</option>
+            <option value="Duport Road">Duport Road</option>
+            <option value="Congo Town">Congo Town</option>
+            <option value="Sinkor">Sinkor</option>
+            <option value="Gardnersville">Gardnersville</option>
+          </select>
+        </label>
+      </section>
+
+      <!-- Recent Locations -->
+      <section class="flex flex-col gap-gutter-sm" aria-labelledby="recent-heading">
+        <h2 id="recent-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Recent locations</h2>
+        <div class="flex flex-col gap-gutter-xs">
+          <button type="button" data-county="Montserrado" data-district="Paynesville" data-community="Red Light" class="preset-loc w-full min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between hover:border-light-primary text-left">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-on-surface-variant text-[18px]" aria-hidden="true">history</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Red Light · Paynesville, Montserrado</span>
+            </span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Select</span>
+          </button>
+          <button type="button" data-county="Montserrado" data-district="Greater Monrovia" data-community="Sinkor" class="preset-loc w-full min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between hover:border-light-primary text-left">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-on-surface-variant text-[18px]" aria-hidden="true">history</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Sinkor · Greater Monrovia, Montserrado</span>
+            </span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Select</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Popular Communities -->
+      <section class="flex flex-col gap-gutter-sm" aria-labelledby="popular-heading">
+        <h2 id="popular-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Popular communities</h2>
+        <div id="popularChips" class="flex flex-wrap gap-gutter-sm">
+          <button type="button" data-county="Montserrado" data-district="Paynesville" data-community="Red Light" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Red Light</button>
+          <button type="button" data-county="Montserrado" data-district="Paynesville" data-community="ELWA" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">ELWA</button>
+          <button type="button" data-county="Montserrado" data-district="Paynesville" data-community="Duport Road" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Duport Road</button>
+          <button type="button" data-county="Montserrado" data-district="Greater Monrovia" data-community="Sinkor" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Sinkor</button>
+          <button type="button" data-county="Montserrado" data-district="Paynesville" data-community="Congo Town" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Congo Town</button>
+          <button type="button" data-county="Montserrado" data-district="Gardnersville" data-community="Gardnersville" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Gardnersville</button>
+          <button type="button" data-county="Margibi" data-district="Kakata" data-community="Kakata" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Kakata (Margibi)</button>
+          <button type="button" data-county="Bong" data-district="Jorquelleh" data-community="Gbarnga" class="preset-loc min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary" data-design-text-token="label-md">Gbarnga (Bong)</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Confirmation Bar -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant p-gutter-md">
+      <a id="confirmLocationBtn" href="../homepage/Homepage.html" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+        <span id="confirmLocationText" class="font-label text-label-lg" data-design-text-token="label-lg">Show rooms in Paynesville, Montserrado</span>
+      </a>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var countySel = document.getElementById('countySelect');
+      var districtSel = document.getElementById('districtSelect');
+      var communitySel = document.getElementById('communitySelect');
+      var confirmText = document.getElementById('confirmLocationText');
+      var confirmBtn = document.getElementById('confirmLocationBtn');
+      var filterInput = document.getElementById('locationFilterInput');
+
+      var districtMap = {
+        Montserrado: ['Any', 'Paynesville', 'Greater Monrovia', 'Gardnersville', 'Bushrod Island'],
+        Margibi: ['Any', 'Kakata', 'Firestone', 'Marshall'],
+        Bong: ['Any', 'Jorquelleh', 'Suakoko', 'Salala'],
+        Any: ['Any']
+      };
+
+      var communityMap = {
+        Paynesville: ['Any', 'Red Light', 'ELWA', 'Duport Road', 'Congo Town', 'Gobachop'],
+        'Greater Monrovia': ['Any', 'Sinkor', 'West Point', 'Clara Town', 'Mamba Point'],
+        Gardnersville: ['Any', 'Gardnersville', 'Chicken Soup Factory', 'Barnersville'],
+        Kakata: ['Any', 'Kakata', '14 Road'],
+        Jorquelleh: ['Any', 'Gbarnga', 'Phebe'],
+        Any: ['Any']
+      };
+
+      function populate(selectEl, items, selectedVal) {
+        selectEl.innerHTML = '';
+        items.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item;
+          opt.textContent = item === 'Any' ? 'Any' : item;
+          if (item === selectedVal) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      function updateLabel() {
+        var c = countySel.value;
+        var d = districtSel.value;
+        var m = communitySel.value;
+        var parts = [];
+        if (m !== 'Any') parts.push(m);
+        if (d !== 'Any' && d !== m) parts.push(d);
+        if (c !== 'Any') parts.push(c);
+        var label = parts.length ? parts.join(' · ') : 'All 15 Counties (Liberia)';
+        confirmText.textContent = 'Show rooms in ' + label;
+        try {
+          localStorage.setItem('monkpa_location_label', label);
+        } catch (e) {}
+      }
+
+      countySel.addEventListener('change', function () {
+        var dists = districtMap[countySel.value] || ['Any'];
+        populate(districtSel, dists, dists[0]);
+        populate(communitySel, ['Any'], 'Any');
+        updateLabel();
+      });
+
+      districtSel.addEventListener('change', function () {
+        var comms = communityMap[districtSel.value] || ['Any'];
+        populate(communitySel, comms, comms[0]);
+        updateLabel();
+      });
+
+      communitySel.addEventListener('change', updateLabel);
+
+      document.querySelectorAll('.preset-loc').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var c = btn.getAttribute('data-county');
+          var d = btn.getAttribute('data-district');
+          var m = btn.getAttribute('data-community');
+          countySel.value = c;
+          populate(districtSel, districtMap[c] || ['Any', d], d);
+          populate(communitySel, communityMap[d] || ['Any', m], m);
+          updateLabel();
+        });
+      });
+
+      document.getElementById('resetLocationBtn').addEventListener('click', function () {
+        countySel.value = 'Any';
+        populate(districtSel, ['Any'], 'Any');
+        populate(communitySel, ['Any'], 'Any');
+        updateLabel();
+      });
+
+      filterInput.addEventListener('input', function () {
+        var q = filterInput.value.toLowerCase();
+        document.querySelectorAll('#popularChips button').forEach(function (chip) {
+          chip.classList.toggle('hidden', q && chip.textContent.toLowerCase().indexOf(q) === -1);
+        });
+      });
+
+      confirmBtn.addEventListener('click', updateLabel);
+      updateLabel();
+    })();
+  </script>
+
+
+</body></html>

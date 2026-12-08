@@ -1,0 +1,362 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[430px] mx-auto bg-light-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Minimal Auth Header -->
+    <header class="px-gutter-md py-gutter-md flex items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest">
+      <a href="../homepage/Homepage.html" class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home_pin</span>
+        </span>
+        <span class="font-headline text-title-lg text-light-primary" data-design-text-token="title-lg">MonKpa</span>
+      </a>
+      <a href="../homepage/Homepage.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-md">Back to home</a>
+    </header>
+
+    <main class="flex-1 px-gutter-md py-gutter-xl flex flex-col justify-center gap-gutter-lg">
+
+      <!-- Step 1: Phone Sign-In -->
+      <section id="stepPhone" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Sign in with your phone</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            No password needed. We use a 6-digit SMS code to keep owner phone numbers safe from scrapers.
+          </p>
+        </div>
+
+        <form id="phoneForm" class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Liberian mobile number</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="min-h-[48px] px-gutter-md rounded bg-light-surface-container-low border border-light-outline flex items-center font-mono text-mono-md text-light-on-surface shrink-0" data-design-text-token="mono-md">+231</span>
+              <input id="authPhoneInput" type="tel" inputmode="numeric" value="770 245 819" placeholder="770 000 000" required class="w-full min-h-[48px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md text-light-on-surface focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            </div>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lonestar Cell MTN or Orange Liberia</span>
+          </label>
+
+          <button type="submit" class="w-full min-h-[48px] rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+            Continue with SMS code
+          </button>
+        </form>
+
+        <p class="font-body text-body-sm text-light-on-surface-variant text-center" data-design-text-token="body-sm">
+          By continuing you agree to MonKpa&#39;s <a href="../safety-centre/SafetyCentre.html" class="text-light-primary underline">Terms</a> &amp; <a href="../safety-centre/SafetyCentre.html" class="text-light-primary underline">Privacy Policy</a>.
+        </p>
+      </section>
+
+      <!-- Step 2: OTP Verification -->
+      <section id="stepOtp" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container w-fit font-label text-label-md" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">sms</span>
+            <span>SMS sent (simulated)</span>
+          </span>
+          <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Enter 6-digit code</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Sent to <span id="otpPhoneDisplay" class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">+231 770 245 819</span>. Use <span class="font-mono text-mono-md" data-design-text-token="mono-md">123456</span> for demo.
+          </p>
+        </div>
+
+        <form id="otpForm" class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Verification code</span>
+            <input id="otpCodeInput" type="text" inputmode="numeric" maxlength="6" value="123456" placeholder="123456" class="w-full min-h-[52px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-headline-md text-center tracking-widest text-light-on-surface focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+          </label>
+
+          <div id="otpErrorBox" role="alert" class="hidden p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm" data-design-text-token="body-sm">
+            Incorrect OTP code. Enter 123456 to continue in demo mode.
+          </div>
+
+          <div id="otpSuccessBox" role="status" class="hidden p-gutter-sm rounded bg-success-container text-on-success-container font-body text-body-sm" data-design-text-token="body-sm">
+            Phone number confirmed! Setting up your profile...
+          </div>
+
+          <button type="submit" class="w-full min-h-[48px] rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg" data-design-text-token="label-lg">
+            Verify code
+          </button>
+        </form>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span id="countdownText" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Resend via WhatsApp in 30s</span>
+            <button id="editPhoneBtn" type="button" class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Change number</button>
+          </div>
+          <button id="whatsappResendBtn" type="button" disabled class="w-full min-h-[40px] rounded border border-light-outline-variant text-light-on-surface-variant opacity-60 font-label text-label-md" data-design-text-token="label-md">
+            Send code via WhatsApp
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 3: First-Time Profile Setup -->
+      <section id="stepProfile" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Complete your profile</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Tell owners or room seekers who you are. You can update this anytime.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <span id="avatarPreview" class="w-16 h-16 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-headline text-headline-md" data-design-text-token="headline-md">CK</span>
+          <button id="togglePhotoBtn" type="button" class="min-h-[40px] px-gutter-md rounded border border-light-outline text-light-on-surface font-label text-label-md" data-design-text-token="label-md">
+            Add profile photo (optional)
+          </button>
+        </div>
+
+        <form id="profileForm" class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Full name</span>
+            <input id="fullNameInput" type="text" value="Comfort Kollie" required class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md text-light-on-surface focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">WhatsApp number (if different)</span>
+            <input id="waInput" type="tel" placeholder="+231 770 245 819" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md text-light-on-surface focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+          </label>
+
+          <button type="submit" class="w-full min-h-[48px] rounded bg-light-secondary text-light-on-secondary hover:bg-light-primary-container font-label text-label-lg" data-design-text-token="label-lg">
+            Save profile &amp; continue
+          </button>
+        </form>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      var stepPhone = document.getElementById('stepPhone');
+      var stepOtp = document.getElementById('stepOtp');
+      var stepProfile = document.getElementById('stepProfile');
+      var timer = null;
+      var seconds = 30;
+
+      function startCountdown() {
+        seconds = 30;
+        var waBtn = document.getElementById('whatsappResendBtn');
+        var cdText = document.getElementById('countdownText');
+        waBtn.disabled = true;
+        waBtn.classList.add('opacity-60');
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () {
+          seconds -= 1;
+          if (seconds <= 0) {
+            clearInterval(timer);
+            cdText.textContent = 'WhatsApp resend ready';
+            waBtn.disabled = false;
+            waBtn.classList.remove('opacity-60');
+            waBtn.classList.add('text-light-secondary', 'border-light-secondary');
+          } else {
+            cdText.textContent = 'Resend via WhatsApp in ' + seconds + 's';
+          }
+        }, 1000);
+      }
+
+      document.getElementById('phoneForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var num = document.getElementById('authPhoneInput').value.trim();
+        document.getElementById('otpPhoneDisplay').textContent = '+231 ' + num;
+        stepPhone.classList.add('hidden');
+        stepOtp.classList.remove('hidden');
+        startCountdown();
+      });
+
+      document.getElementById('editPhoneBtn').addEventListener('click', function () {
+        if (timer) clearInterval(timer);
+        stepOtp.classList.add('hidden');
+        stepPhone.classList.remove('hidden');
+      });
+
+      document.getElementById('otpForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = document.getElementById('otpCodeInput').value.trim();
+        var err = document.getElementById('otpErrorBox');
+        var ok = document.getElementById('otpSuccessBox');
+        if (code !== '123456') {
+          err.classList.remove('hidden');
+          ok.classList.add('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        ok.classList.remove('hidden');
+        setTimeout(function () {
+          stepOtp.classList.add('hidden');
+          stepProfile.classList.remove('hidden');
+        }, 650);
+      });
+
+      document.getElementById('profileForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        try {
+          localStorage.setItem('monkpa_user_name', document.getElementById('fullNameInput').value.trim());
+        } catch (err) {}
+        window.location.href = '../homepage/Homepage.html';
+      });
+    })();
+  </script>
+
+
+</body></html>

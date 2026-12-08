@@ -1,0 +1,406 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MonKpa Desktop — Find a room in the community you want</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Desktop Horizontal Public Navigation -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="HomepageDesktop.html" class="flex items-center gap-gutter-sm">
+            <span class="w-10 h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home_pin</span>
+            </span>
+            <div class="flex flex-col">
+              <span class="font-headline text-headline-md text-light-primary leading-none" data-design-text-token="headline-md">MonKpa</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant leading-none mt-0.5" data-design-text-token="body-sm">Liberia Room Finder</span>
+            </div>
+          </a>
+
+          <nav aria-label="Main navigation" class="flex items-center gap-gutter-lg">
+            <a href="HomepageDesktop.html" aria-current="page" class="font-label text-label-lg text-light-primary border-b-2 border-light-primary py-gutter-xs" data-design-text-token="label-lg">Home</a>
+            <a href="../search-results-desktop/SearchResultsDesktop.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">Search Rooms</a>
+            <a href="../verification-info/VerificationInfo.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">How It Works</a>
+            <a href="../safety-centre/SafetyCentre.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">Safety Centre</a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="desktopLowDataBtn" type="button" role="switch" aria-checked="false" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">data_saver_on</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Low-data mode</span>
+          </button>
+
+          <a href="../create-listing/CreateListingWizard.html" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-primary text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_home</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Post a listing</span>
+          </a>
+
+          <a href="../auth/Auth.html" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Section -->
+      <section class="bg-light-surface-container-low border-b border-light-outline-variant py-section">
+        <div class="max-w-[1200px] mx-auto px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+              Find a room in the community you want.
+            </h1>
+            <p class="font-body text-body-lg text-light-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              Search available rooms and contact the owner directly. Free for room seekers across all 15 counties of Liberia—no middlemen, no hidden fees.
+            </p>
+
+            <!-- Desktop Search Bar -->
+            <form id="desktopSearchForm" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center mt-gutter-xs">
+              <a href="../location-selection/LocationSelection.html" class="md:col-span-5 flex items-center gap-gutter-sm min-h-[44px] px-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary">
+                <span class="material-symbols-outlined text-light-primary text-[20px] shrink-0" aria-hidden="true">location_on</span>
+                <span class="font-body text-body-md text-light-on-surface truncate" data-design-text-token="body-md">Montserrado · Paynesville</span>
+              </a>
+              <div class="md:col-span-4 relative flex items-center">
+                <span class="material-symbols-outlined absolute left-gutter-sm text-light-on-surface-variant text-[20px]" aria-hidden="true">search</span>
+                <input type="search" placeholder="Red Light, ELWA, LEC..." class="w-full min-h-[44px] pl-9 pr-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              </div>
+              <button type="submit" class="md:col-span-3 min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+                Search rooms
+              </button>
+            </form>
+          </div>
+
+          <!-- Prominent Empty Room Hero Card -->
+          <div class="lg:col-span-5">
+            <a href="../search-results-desktop/SearchResultsDesktop.html" class="block bg-light-primary text-light-on-primary rounded-lg p-gutter-lg hover:bg-light-primary-container transition-colors duration-state-change">
+              <div class="flex items-center justify-between mb-gutter-md">
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-md" data-design-text-token="label-md">Primary Product</span>
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_forward</span>
+              </div>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-primary mb-gutter-xs" data-design-text-token="headline-lg">Empty Single Rooms</h2>
+              <p class="font-body text-body-md text-light-on-primary-container mb-gutter-md" data-design-text-token="body-md">
+                Clean, available single and self-contained rooms confirmed every 14 days by property owners.
+              </p>
+              <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-sm border-t border-light-on-primary/20">
+                <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">From $15/mo</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">·</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Call &amp; WhatsApp direct</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Categories Strip -->
+      <section class="max-w-[1200px] mx-auto px-gutter-lg py-gutter-xl">
+        <h2 class="font-headline text-headline-md text-light-on-surface mb-gutter-md" data-design-text-token="headline-md">Browse all categories</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-primary text-light-on-primary rounded-md p-gutter-md flex items-center gap-gutter-md">
+            <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">single_bed</span>
+            <span class="font-title text-title-md" data-design-text-token="title-md">Empty Room</span>
+          </a>
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md hover:border-light-primary">
+            <span class="material-symbols-outlined text-light-primary text-[24px] shrink-0" aria-hidden="true">apartment</span>
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Apartment</span>
+          </a>
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md hover:border-light-primary">
+            <span class="material-symbols-outlined text-light-primary text-[24px] shrink-0" aria-hidden="true">house</span>
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Whole House</span>
+          </a>
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md hover:border-light-primary">
+            <span class="material-symbols-outlined text-light-primary text-[24px] shrink-0" aria-hidden="true">storefront</span>
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Shops &amp; Offices</span>
+          </a>
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md hover:border-light-primary">
+            <span class="material-symbols-outlined text-light-primary text-[24px] shrink-0" aria-hidden="true">hotel</span>
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Hotels &amp; Guest Houses</span>
+          </a>
+          <a href="../search-results-desktop/SearchResultsDesktop.html" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md hover:border-light-primary">
+            <span class="material-symbols-outlined text-light-primary text-[24px] shrink-0" aria-hidden="true">restaurant</span>
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Restaurants &amp; Cook Shops</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Recently Confirmed & Verified Rooms (3-column grid) -->
+      <section id="recent-rooms" class="max-w-[1200px] mx-auto px-gutter-lg pb-section">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-md">
+          <div>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Recently confirmed &amp; verified rooms</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Updated within the last 14 days across Montserrado County</p>
+          </div>
+          <a href="../location-selection/LocationSelection.html" class="font-label text-label-lg text-light-primary hover:underline" data-design-text-token="label-lg">Filter by community</a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+            <div class="relative h-52 bg-light-surface-container-high overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08" alt="Empty Room in Red Light" class="desktop-photo w-full h-full object-cover">
+              <span class="absolute top-gutter-sm left-gutter-sm inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>Verified
+              </span>
+            </div>
+            <div class="p-gutter-md flex-1 flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-baseline justify-between mb-gutter-xs">
+                  <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">$25/month</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">L$4,750</span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Empty Room in Red Light</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Red Light, Paynesville · Shared bath · LEC</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Confirmed 2 days ago</span>
+                <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">View room</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+            <div class="relative h-52 bg-light-surface-container-high overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA3BH_iUfpNKwaWqo-COoeX3MUwTlSWgGLNvu1q5PkXKMIJGaHeEMc77r8PpghLOXExOaSOAisnm46JRWg-h-Pdo7j0Gw-Thp2I3PoT4baTvdjxvbAS4ly45uyoBXznEuhjisFR3AVEcGIrg0nTr4nqVUdU64zOjGzo3--9nPSJebsrjK2tw6YtaOOXglK74GsgZiOzPhNBib9IHlgcLGb8So_m7VGGi95bJly2QdC6Epx98wL5JAoR6ol05npCxUWfgxS0t32rz0YI" alt="Self-Contained Room in Paynesville" class="desktop-photo w-full h-full object-cover">
+              <span class="absolute top-gutter-sm left-gutter-sm inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">workspace_premium</span>MonKpa Certified
+              </span>
+            </div>
+            <div class="p-gutter-md flex-1 flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-baseline justify-between mb-gutter-xs">
+                  <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">$45/month</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">L$8,550</span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Self-Contained Room in Paynesville</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Duport Road, Paynesville · Private bath · Solar</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Confirmed today</span>
+                <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">View room</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+            <div class="relative h-52 bg-light-surface-container-high overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC75V1V1ti78S8j4Ym-tLwz8mAeDWM2mw3C5lTcxNyS1JB-LacbY8B3gbnemClgSj9wgBPZHCF51AXtmDICMcbRqfixAqYS9m8sy7Rtc_Bd4ahcWY4kcU62YkXs2SWgle2ddAARDsQdIE75Cr_WBll3cW6rr-zZk8PaKdCSzSrLpquTtoJbsy9tEQV71sSYARdeL4ppiGc2HemBAmIY8el8-eE3qhKYuefSzLtQsMtPFy9mA03cgV3grcRNR5Ll_Q" alt="Bright Room near 12th Street Sinkor" class="desktop-photo w-full h-full object-cover">
+              <span class="absolute top-gutter-sm left-gutter-sm inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>Verified
+              </span>
+            </div>
+            <div class="p-gutter-md flex-1 flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-baseline justify-between mb-gutter-xs">
+                  <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">$65/month</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">L$12,350</span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Single Room with Balcony in Sinkor</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">12th Street, Sinkor · Private bath · LEC + Fence</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Confirmed 3 days ago</span>
+                <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">View room</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Safety & How It Works -->
+      <section id="safety" class="max-w-[1200px] mx-auto px-gutter-lg pb-section">
+        <div role="alert" class="flex items-center justify-between gap-gutter-lg p-gutter-lg rounded-md bg-warning-container border border-warning/30 text-on-warning-container">
+          <div class="flex items-start gap-gutter-md">
+            <span class="material-symbols-outlined text-warning text-[28px] shrink-0" aria-hidden="true">shield</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-on-warning-container" data-design-text-token="title-lg">Anti-Scam Guarantee</h3>
+              <p class="font-body text-body-md text-on-warning-container" data-design-text-token="body-md">
+                Never pay before you see the room and meet the owner. MonKpa never asks you to send money.
+              </p>
+            </div>
+          </div>
+          <a href="../safety-centre/SafetyCentre.html" class="shrink-0 px-gutter-md py-gutter-sm rounded bg-warning text-on-warning font-label text-label-lg" data-design-text-token="label-lg">Safety Centre</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Desktop Footer -->
+    <footer class="bg-light-surface-container-lowest border-t border-light-outline-variant py-gutter-xl">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg flex items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-headline text-title-lg text-light-primary" data-design-text-token="title-lg">MonKpa Liberia</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Find your room. See it&#39;s real. Call the owner. · Demonstration prototype</span>
+        </div>
+        <nav aria-label="Footer navigation" class="flex items-center gap-gutter-lg">
+          <a href="../verification-info/VerificationInfo.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-md">Verification</a>
+          <a href="../safety-centre/SafetyCentre.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-md">Safety</a>
+          <a href="../lister-dashboard/ListerDashboard.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-md">Landlord Portal</a>
+          <a href="../admin-dashboard/AdminDashboard.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-md">Admin</a>
+        </nav>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>

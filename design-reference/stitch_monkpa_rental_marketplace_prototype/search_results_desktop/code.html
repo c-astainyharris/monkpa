@@ -1,0 +1,355 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Results (Desktop) — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Desktop Horizontal Public Navigation (Shell parity with HomepageDesktop) -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../homepage-desktop/HomepageDesktop.html" class="flex items-center gap-gutter-sm">
+            <span class="w-10 h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home_pin</span>
+            </span>
+            <div class="flex flex-col">
+              <span class="font-headline text-headline-md text-light-primary leading-none" data-design-text-token="headline-md">MonKpa</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant leading-none mt-0.5" data-design-text-token="body-sm">Liberia Room Finder</span>
+            </div>
+          </a>
+
+          <nav aria-label="Main navigation" class="flex items-center gap-gutter-lg">
+            <a href="../homepage-desktop/HomepageDesktop.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">Home</a>
+            <a href="SearchResultsDesktop.html" aria-current="page" class="font-label text-label-lg text-light-primary border-b-2 border-light-primary py-gutter-xs" data-design-text-token="label-lg">Search Rooms</a>
+            <a href="../verification-info/VerificationInfo.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">How It Works</a>
+            <a href="../safety-centre/SafetyCentre.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary py-gutter-xs" data-design-text-token="label-lg">Safety Centre</a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../create-listing/CreateListingWizard.html" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-primary text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_home</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Post a listing</span>
+          </a>
+
+          <a href="../auth/Auth.html" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1200px] w-full mx-auto px-gutter-lg py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left Filter Sidebar -->
+      <aside class="lg:col-span-3 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Filters</h2>
+          <button id="dClearBtn" type="button" class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Reset</button>
+        </div>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Community / keyword</span>
+          <input id="dSearch" type="search" placeholder="Red Light, ELWA..." class="min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Category</span>
+          <select id="dCategory" class="min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="All">All categories</option>
+            <option value="Empty Room" selected>Empty Room</option>
+            <option value="Apartment">Apartment</option>
+            <option value="Whole House">Whole House</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Bathroom</span>
+          <select id="dBathroom" class="min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Any">Any</option>
+            <option value="Private">Private</option>
+            <option value="Shared">Shared</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Electricity</span>
+          <select id="dElectricity" class="min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Any">Any</option>
+            <option value="LEC">LEC</option>
+            <option value="Solar">Solar</option>
+            <option value="Generator">Generator</option>
+          </select>
+        </label>
+
+        <label class="inline-flex items-center gap-gutter-xs cursor-pointer pt-gutter-xs border-t border-light-outline-variant">
+          <input id="dVerified" type="checkbox" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+          <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Verified &amp; Certified only</span>
+        </label>
+      </aside>
+
+      <!-- Right Results Area -->
+      <section class="lg:col-span-9 flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div>
+            <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Available rooms in Montserrado</h1>
+            <p id="dCount" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">4 rooms found</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <select id="dSort" aria-label="Sort results" class="min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="relevant">Most Relevant</option>
+              <option value="newest">Newest</option>
+              <option value="price-asc">Price: Low to High</option>
+            </select>
+            <button id="dMapBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
+              <span>Map View</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-Column Listing Grid -->
+        <div id="dGrid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch"></div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script data-stitch-original-script="6d0fb3a934e55c3c===../../images/room_empty_redlight.jpg|||4ec4f52243634b6d===../../images/room_self_contained_paynesville.jpg|||9e06965712d0d807===../../images/room_elwa_compound.jpg|||3205d597b45bb04c===../../images/room_sinkor_apartment.jpg">
+    (function () {
+      var data = [
+        { title: 'Empty Room in Red Light', priceUsd: 25, price: '$25/month', loc: 'Red Light, Paynesville', bath: 'Shared', water: 'Well water', elec: 'LEC', badge: 'Verified', confirmed: 'Confirmed 2 days ago', days: 2, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08' },
+        { title: 'Self-Contained Room in Paynesville', priceUsd: 45, price: '$45/month', loc: 'Duport Road, Paynesville', bath: 'Private', water: 'Pipe water', elec: 'Solar', badge: 'MonKpa Certified', confirmed: 'Confirmed today', days: 0, img: 'https://lh3.googleusercontent.com/aida/ALJJyrA3BH_iUfpNKwaWqo-COoeX3MUwTlSWgGLNvu1q5PkXKMIJGaHeEMc77r8PpghLOXExOaSOAisnm46JRWg-h-Pdo7j0Gw-Thp2I3PoT4baTvdjxvbAS4ly45uyoBXznEuhjisFR3AVEcGIrg0nTr4nqVUdU64zOjGzo3--9nPSJebsrjK2tw6YtaOOXglK74GsgZiOzPhNBib9IHlgcLGb8So_m7VGGi95bJly2QdC6Epx98wL5JAoR6ol05npCxUWfgxS0t32rz0YI' },
+        { title: 'Single Room with Shared Bathroom', priceUsd: 24, price: 'L$4,500/month', loc: 'ELWA, Paynesville', bath: 'Shared', water: 'Well water', elec: 'Generator', badge: 'Verified', confirmed: 'Confirmed 4 days ago', days: 4, img: 'https://lh3.googleusercontent.com/aida/ALJJyrDArDdR6A1ePj2GZEsSNQdQxHx5e9XCACsCasSUYGINecDmVdzp5MLA3_U9YPnsW_x6eZeSIX4y45oG6op3zqC_DedvTzJtUfWIUU4IusiqJ0ivokGJSHaCkYPFCCuYk5s30bA1bhj0PGCUCrR9vln6Q8COx06VVK_gQCytHmbLSU3fMgfep8wbFkIgp6PWwmkJ35KFzg8mpgROFYTJX0pmmgF36Pc3Wh7I0Ts2jmXMnSQdbH0oVOhVsTsW7g' },
+        { title: 'Furnished Single Room in Sinkor', priceUsd: 65, price: '$65/month', loc: '12th Street, Sinkor', bath: 'Private', water: 'Pipe water', elec: 'LEC', badge: 'Phone Confirmed', confirmed: 'Confirmed 3 days ago', days: 3, img: 'https://lh3.googleusercontent.com/aida/ALJJyrC75V1V1ti78S8j4Ym-tLwz8mAeDWM2mw3C5lTcxNyS1JB-LacbY8B3gbnemClgSj9wgBPZHCF51AXtmDICMcbRqfixAqYS9m8sy7Rtc_Bd4ahcWY4kcU62YkXs2SWgle2ddAARDsQdIE75Cr_WBll3cW6rr-zZk8PaKdCSzSrLpquTtoJbsy9tEQV71sSYARdeL4ppiGc2HemBAmIY8el8-eE3qhKYuefSzLtQsMtPFy9mA03cgV3grcRNR5Ll_Q' }
+      ];
+
+      function render() {
+        var q = document.getElementById('dSearch').value.toLowerCase();
+        var bath = document.getElementById('dBathroom').value;
+        var elec = document.getElementById('dElectricity').value;
+        var ver = document.getElementById('dVerified').checked;
+        var sort = document.getElementById('dSort').value;
+
+        var list = data.filter(function (x) {
+          if (q && (x.title + ' ' + x.loc).toLowerCase().indexOf(q) === -1) return false;
+          if (bath !== 'Any' && x.bath !== bath) return false;
+          if (elec !== 'Any' && x.elec !== elec) return false;
+          if (ver && x.badge === 'Phone Confirmed') return false;
+          return true;
+        });
+
+        if (sort === 'newest') list.sort(function (a, b) { return a.days - b.days; });
+        if (sort === 'price-asc') list.sort(function (a, b) { return a.priceUsd - b.priceUsd; });
+
+        document.getElementById('dCount').textContent = list.length + ' rooms found';
+        var grid = document.getElementById('dGrid');
+        grid.innerHTML = '';
+
+        list.forEach(function (x) {
+          var badgeStyle = x.badge === 'MonKpa Certified'
+            ? 'bg-light-primary text-light-on-primary'
+            : (x.badge === 'Verified' ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container-low text-light-on-surface-variant');
+          var el = document.createElement('article');
+          el.className = 'h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col';
+          el.innerHTML =
+            '<a href="../listing-details/ListingDetails.html" class="relative h-52 bg-light-surface-container-high overflow-hidden block">' +
+              '<img src="' + x.img + '" alt="' + x.title + '" class="w-full h-full object-cover">' +
+              '<span class="absolute top-gutter-sm left-gutter-sm px-gutter-sm py-gutter-xs rounded-sm ' + badgeStyle + ' font-label text-label-md">' + x.badge + '</span>' +
+            '</a>' +
+            '<div class="p-gutter-md flex-1 flex flex-col justify-between gap-gutter-sm">' +
+              '<div>' +
+                '<span class="font-headline text-headline-md text-light-primary tabular-nums">' + x.price + '</span>' +
+                '<h3 class="font-title text-title-md text-light-on-surface mt-gutter-xs">' + x.title + '</h3>' +
+                '<p class="font-body text-body-sm text-light-on-surface-variant">' + x.loc + ' · ' + x.bath + ' bath · ' + x.water + ' · ' + x.elec + '</p>' +
+              '</div>' +
+              '<div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">' +
+                '<span class="font-body text-body-sm text-light-secondary">' + x.confirmed + '</span>' +
+                '<a href="../listing-details/ListingDetails.html" class="font-label text-label-md text-light-primary">View details</a>' +
+              '</div>' +
+            '</div>';
+          grid.appendChild(el);
+        });
+      }
+
+      document.getElementById('dClearBtn').addEventListener('click', function () {
+        document.getElementById('dSearch').value = '';
+        document.getElementById('dBathroom').value = 'Any';
+        document.getElementById('dElectricity').value = 'Any';
+        document.getElementById('dVerified').checked = false;
+        render();
+      });
+
+      ['dSearch', 'dBathroom', 'dElectricity', 'dVerified', 'dSort'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', render);
+        document.getElementById(id).addEventListener('change', render);
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

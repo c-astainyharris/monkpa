@@ -1,0 +1,515 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Empty Room in Red Light — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[430px] mx-auto bg-light-surface pb-[96px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../search-results/SearchResults.html" class="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Back to Search Results">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Room details</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="shareBtn" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Share listing">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">share</span>
+        </button>
+        <button id="favBtn" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Save to favourites">
+          <span id="favIcon" class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite_border</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-md">
+
+      <!-- Hidden Notice if Reported as Scam -->
+      <div id="scamHiddenBanner" class="hidden mx-gutter-md mt-gutter-md p-gutter-md rounded bg-light-error-container text-light-on-error-container border border-light-error/30">
+        <p class="font-title text-title-md" data-design-text-token="title-md">Listing hidden in demo state</p>
+        <p class="font-body text-body-sm mt-gutter-xs" data-design-text-token="body-sm">Your scam report has been sent to MonKpa Moderation. This listing is now hidden pending admin review.</p>
+      </div>
+
+      <!-- Large Image Gallery + Thumbnails -->
+      <section aria-label="Property photographs" class="flex flex-col gap-gutter-xs">
+        <div class="relative h-64 bg-light-surface-container-high overflow-hidden">
+          <img id="mainPhoto" src="https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08" alt="Inside empty single room in Red Light" class="w-full h-full object-cover">
+          <span class="absolute bottom-gutter-sm right-gutter-sm px-gutter-sm py-0.5 rounded bg-light-inverse-surface/85 text-light-inverse-on-surface font-label text-label-sm tabular-nums" id="photoCounter" data-design-text-token="label-sm">1 / 3</span>
+        </div>
+        <div class="px-gutter-md grid grid-cols-3 gap-gutter-xs">
+          <button type="button" data-src="../../images/room_empty_redlight.jpg" data-idx="1 / 3" class="thumb-btn h-16 rounded overflow-hidden border-2 border-light-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08" alt="Inside room" class="w-full h-full object-cover">
+          </button>
+          <button type="button" data-src="../../images/room_compound_gate.jpg" data-idx="2 / 3" class="thumb-btn h-16 rounded overflow-hidden border border-light-outline-variant">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAiaM1Cg5xH9s7kNN5uON3HVRzB_5TB70uOzbVY8gGVYe4wddufmYbjyLgV3oj8XbWA45-64xTaEmldumJRQYdJ7YdRa32X8yaAcDyvzmfVZohOp8ZFvIlC4kbhf6gbA3eB8SWQb2uVsyZmuRDgMeZ3jLiGtscyed4El46asmTz_UOSQRIHw_a_lwvm7tBEy-U_43ch76ABAlqM7iXn5vbSkdwp5muGeneV4A1KgkmEnPDdBBvmyMDifqgh5w" alt="Outside building and gate" class="w-full h-full object-cover">
+          </button>
+          <button type="button" data-src="../../images/room_bathroom_shared.jpg" data-idx="3 / 3" class="thumb-btn h-16 rounded overflow-hidden border border-light-outline-variant">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHCXzGjs2YMuoc8AJUiNJPUKK7-hg7bC3TGUmCvYMqlXsRBvZeiherT-JSkH-_2oMTbaoW3S-jdiDgbJlKGQnRLGoVQgi--m0YdGeKPRB4jIipzGdvBUoRo-J0soX8Nq9Dz3gDPOPQ8bA4D9ZF0evdx5pjCxM_TLoD0diPR32p1Y-aS2o8wf7sg1nieMC3TPKpDXvv1ksBL3Q6ubeE8STESy5NMq78aocnx3bIDjxehJ64PoeG9CB5f5O8Ir6v" alt="Shared bathroom" class="w-full h-full object-cover">
+          </button>
+        </div>
+      </section>
+
+      <div class="px-gutter-md flex flex-col gap-gutter-md">
+
+        <!-- Title, Price & Availability -->
+        <section class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">Available</span>
+            <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Last confirmed 2 days ago</span>
+          </div>
+
+          <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">
+            Empty Room in Red Light
+          </h1>
+
+          <div class="flex items-baseline gap-gutter-sm">
+            <span class="font-headline text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">$25</span>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">/ month (L$4,750)</span>
+          </div>
+
+          <p class="font-body text-body-md text-light-on-surface-variant flex items-center gap-gutter-xs" data-design-text-token="body-md">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">location_on</span>
+            <span>Red Light, Paynesville · Montserrado County</span>
+          </p>
+        </section>
+
+        <!-- Permanent Anti-Scam Safety Warning -->
+        <section aria-label="Safety warning">
+          <div role="alert" class="flex items-start gap-gutter-sm p-gutter-md rounded-md bg-warning-container border border-warning/30 text-on-warning-container">
+            <span class="material-symbols-outlined text-warning text-[22px] shrink-0" aria-hidden="true">shield</span>
+            <p class="font-body text-body-sm text-on-warning-container" data-design-text-token="body-sm">
+              Never pay before you see the room and meet the owner. MonKpa never asks you to send money.
+            </p>
+          </div>
+        </section>
+
+        <!-- Verification Information Card -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm" aria-labelledby="ver-heading">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+              <span>Verified Listing</span>
+            </span>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Expires 01 Mar 2027</span>
+          </div>
+          <h2 id="ver-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">What MonKpa checked</h2>
+          <ul class="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+            <li class="flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-light-secondary text-[16px]" aria-hidden="true">check_circle</span><span data-design-text-token="body-sm">Property photos &amp; walkthrough video reviewed</span></li>
+            <li class="flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-light-secondary text-[16px]" aria-hidden="true">check_circle</span><span data-design-text-token="body-sm">Admin verification call completed (01 Dec 2026)</span></li>
+            <li class="flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-light-secondary text-[16px]" aria-hidden="true">check_circle</span><span data-design-text-token="body-sm">Ownership or management evidence checked</span></li>
+          </ul>
+          <p class="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs border-t border-light-outline-variant" data-design-text-token="body-sm">
+            Verification is not a guarantee of safety. Payment never buys verification.
+          </p>
+        </section>
+
+        <!-- Property Description -->
+        <section class="flex flex-col gap-gutter-xs">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">About this room</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Clean, freshly painted empty single room inside a quiet concrete compound 4 minutes walk from Red Light Market. Tiled floor, wooden shutter window, fenced gate, and compound well water.
+          </p>
+        </section>
+
+        <!-- Property Specifications Grid -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm" aria-labelledby="specs-heading">
+          <h2 id="specs-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Room specifications</h2>
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Bathroom</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Shared</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Water source</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Well water</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Electricity</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">LEC</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Fence / gate</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Yes (gated)</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Furnished</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Unfurnished</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Advance rent</span>
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">3 months</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Owner Profile & Revealed Contact -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-11 h-11 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-title text-title-md" data-design-text-token="title-md">MT</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Mr. Moses Tarnue</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Landlord · Phone Confirmed · Published 01 Dec 2026</span>
+              </div>
+            </div>
+          </div>
+          <div id="revealedPhoneBox" class="hidden p-gutter-sm rounded bg-success-container text-on-success-container flex items-center justify-between">
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">+231 77 514 8820</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Unlocked</span>
+          </div>
+        </section>
+
+        <!-- Report Listing -->
+        <div class="flex items-center justify-center pb-gutter-md">
+          <button id="reportBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md text-light-error font-label text-label-md hover:underline" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
+            <span>Report this listing</span>
+          </button>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Sticky Bottom Contact Actions (Call & WhatsApp) -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-2 gap-gutter-sm">
+      <button id="callOwnerBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg" data-design-text-token="label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+        <span>Call owner</span>
+      </button>
+      <button id="waOwnerBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded bg-light-secondary text-light-on-secondary hover:bg-light-primary-container font-label text-label-lg" data-design-text-token="label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+        <span>WhatsApp</span>
+      </button>
+    </div>
+
+    <!-- Phone Sign-In Modal (Triggered if unsigned user taps Call/WhatsApp) -->
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-light-scrim/50 flex items-end sm:items-center justify-center p-gutter-md">
+      <div class="w-full max-w-[390px] bg-light-surface-container-lowest rounded-lg p-gutter-lg flex flex-col gap-gutter-md border border-light-outline-variant">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Sign in to contact owner</h2>
+          <button id="closeAuthBtn" type="button" aria-label="Close sign-in" class="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          Enter your Liberian phone number. Searching and contacting owners is always free.
+        </p>
+
+        <div id="phoneStep" class="flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Phone number</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-low border border-light-outline flex items-center font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">+231</span>
+              <input id="phoneInput" type="tel" value="770 123 456" class="flex-1 min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md text-light-on-surface focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            </div>
+          </label>
+          <button id="sendOtpBtn" type="button" class="w-full min-h-[44px] rounded bg-light-primary text-light-on-primary font-label text-label-lg" data-design-text-token="label-lg">Continue</button>
+        </div>
+
+        <div id="otpStep" class="hidden flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Enter 6-digit demo OTP (123456)</span>
+            <input id="otpInput" type="text" maxlength="6" value="123456" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md text-center tracking-widest text-light-on-surface focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+          </label>
+          <p id="otpError" class="hidden font-body text-body-sm text-light-error" data-design-text-token="body-sm">Incorrect OTP. Use 123456 for demo.</p>
+          <button id="verifyOtpBtn" type="button" class="w-full min-h-[44px] rounded bg-light-secondary text-light-on-secondary font-label text-label-lg" data-design-text-token="label-lg">Verify &amp; reveal number</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Report Scam Modal -->
+    <div id="reportModal" class="hidden fixed inset-0 z-50 bg-light-scrim/50 flex items-end sm:items-center justify-center p-gutter-md">
+      <div class="w-full max-w-[390px] bg-light-surface-container-lowest rounded-lg p-gutter-lg flex flex-col gap-gutter-md border border-light-outline-variant">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Report listing</h2>
+          <button id="closeReportBtn" type="button" aria-label="Close report" class="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Reason</span>
+          <select id="reportReason" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Scam">Scam / Fake Landlord</option>
+            <option value="Already Rented">Already Rented</option>
+            <option value="Wrong Information">Wrong Information</option>
+            <option value="Duplicate">Duplicate Listing</option>
+          </select>
+        </label>
+        <button id="submitReportBtn" type="button" class="w-full min-h-[44px] rounded bg-light-error text-light-on-error font-label text-label-lg" data-design-text-token="label-lg">Submit report</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" role="status" class="hidden fixed bottom-[84px] left-1/2 -translate-x-1/2 z-50 max-w-[360px] w-[calc(100%-32px)] bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-gutter-sm rounded">
+      <span id="toastMsg" class="font-body text-body-sm" data-design-text-token="body-sm"></span>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var signedIn = false;
+      var pendingAction = null;
+      var isFav = false;
+
+      function showToast(msg) {
+        var t = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        t.classList.remove('hidden');
+        setTimeout(function () { t.classList.add('hidden'); }, 2800);
+      }
+
+      // Gallery thumbnails
+      document.querySelectorAll('.thumb-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.getElementById('mainPhoto').src = btn.getAttribute('data-src');
+          document.getElementById('photoCounter').textContent = btn.getAttribute('data-idx');
+          document.querySelectorAll('.thumb-btn').forEach(function (b) {
+            b.classList.remove('border-2', 'border-light-primary');
+            b.classList.add('border', 'border-light-outline-variant');
+          });
+          btn.classList.remove('border', 'border-light-outline-variant');
+          btn.classList.add('border-2', 'border-light-primary');
+        });
+      });
+
+      // Favourite
+      document.getElementById('favBtn').addEventListener('click', function () {
+        isFav = !isFav;
+        var icon = document.getElementById('favIcon');
+        icon.textContent = isFav ? 'favorite' : 'favorite_border';
+        icon.style.fontVariationSettings = isFav ? "'FILL' 1" : "'FILL' 0";
+        this.classList.toggle('text-light-error', isFav);
+        showToast(isFav ? 'Saved to favourites' : 'Removed from favourites');
+      });
+
+      // Share
+      document.getElementById('shareBtn').addEventListener('click', function () {
+        showToast('Listing link copied for sharing');
+      });
+
+      function executeContact(type) {
+        document.getElementById('revealedPhoneBox').classList.remove('hidden');
+        if (type === 'call') {
+          showToast('Simulated call to +231 77 514 8820');
+        } else {
+          showToast('WhatsApp pre-filled: "Hello, is Empty Room in Red Light ($25/mo) on MonKpa still available?"');
+        }
+      }
+
+      function handleContact(type) {
+        if (signedIn) {
+          executeContact(type);
+        } else {
+          pendingAction = type;
+          document.getElementById('authModal').classList.remove('hidden');
+        }
+      }
+
+      document.getElementById('callOwnerBtn').addEventListener('click', function () { handleContact('call'); });
+      document.getElementById('waOwnerBtn').addEventListener('click', function () { handleContact('whatsapp'); });
+
+      document.getElementById('closeAuthBtn').addEventListener('click', function () {
+        document.getElementById('authModal').classList.add('hidden');
+      });
+
+      document.getElementById('sendOtpBtn').addEventListener('click', function () {
+        document.getElementById('phoneStep').classList.add('hidden');
+        document.getElementById('otpStep').classList.remove('hidden');
+      });
+
+      document.getElementById('verifyOtpBtn').addEventListener('click', function () {
+        var code = document.getElementById('otpInput').value.trim();
+        if (code !== '123456') {
+          document.getElementById('otpError').classList.remove('hidden');
+          return;
+        }
+        document.getElementById('otpError').classList.add('hidden');
+        signedIn = true;
+        document.getElementById('authModal').classList.add('hidden');
+        executeContact(pendingAction || 'call');
+      });
+
+      // Report
+      document.getElementById('reportBtn').addEventListener('click', function () {
+        document.getElementById('reportModal').classList.remove('hidden');
+      });
+      document.getElementById('closeReportBtn').addEventListener('click', function () {
+        document.getElementById('reportModal').classList.add('hidden');
+      });
+      document.getElementById('submitReportBtn').addEventListener('click', function () {
+        var reason = document.getElementById('reportReason').value;
+        document.getElementById('reportModal').classList.add('hidden');
+        if (reason === 'Scam') {
+          document.getElementById('scamHiddenBanner').classList.remove('hidden');
+          showToast('Scam report submitted · Listing hidden in demo state');
+        } else {
+          showToast('Report submitted (' + reason + ')');
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

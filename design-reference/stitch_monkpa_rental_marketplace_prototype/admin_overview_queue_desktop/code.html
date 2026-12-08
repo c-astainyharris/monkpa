@@ -1,0 +1,406 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MonKpa Admin — Overview &amp; Moderation Queue</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Restricted Admin Sidebar -->
+    <aside class="w-full lg:w-[250px] shrink-0 bg-light-primary text-light-on-primary p-gutter-md flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <a href="AdminDashboard.html" class="flex items-center gap-gutter-sm">
+            <span class="w-9 h-9 rounded bg-light-on-primary/15 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            </span>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-lg leading-none" data-design-text-token="title-lg">MonKpa Admin</span>
+              <span class="font-body text-body-sm text-light-on-primary-container leading-none mt-0.5" data-design-text-token="body-sm">Restricted route</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Admin navigation" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <a href="AdminDashboard.html" aria-current="page" class="inline-flex items-center gap-gutter-sm min-h-[40px] px-gutter-sm rounded bg-light-on-primary/20 text-light-on-primary font-label text-label-md shrink-0" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span>Overview &amp; Queue</span>
+          </a>
+          <a href="../admin-review/AdminReview.html" class="inline-flex items-center gap-gutter-sm min-h-[40px] px-gutter-sm rounded text-light-on-primary-container hover:bg-light-on-primary/10 font-label text-label-md shrink-0" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+            <span>Review &amp; Verify</span>
+          </a>
+          <a href="../admin-moderation/AdminModeration.html" class="inline-flex items-center gap-gutter-sm min-h-[40px] px-gutter-sm rounded text-light-on-primary-container hover:bg-light-on-primary/10 font-label text-label-md shrink-0" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">gavel</span>
+            <span>Reports &amp; Users</span>
+          </a>
+          <a href="../admin-settings/AdminSettings.html" class="inline-flex items-center gap-gutter-sm min-h-[40px] px-gutter-sm rounded text-light-on-primary-container hover:bg-light-on-primary/10 font-label text-label-md shrink-0" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span>Settings &amp; Audit</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex flex-col gap-gutter-xs pt-gutter-md border-t border-light-on-primary/20">
+        <span class="font-title text-title-md" data-design-text-token="title-md">Sarah Kollie</span>
+        <span class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">Lead Moderator · MFA Active</span>
+      </div>
+    </aside>
+
+    <!-- Main Admin Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Admin Header -->
+      <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md lg:px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="relative flex-1 max-w-md flex items-center">
+          <span class="material-symbols-outlined absolute left-gutter-sm text-light-on-surface-variant text-[20px]" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search listing ID, phone +231, or community..." class="w-full min-h-[40px] pl-9 pr-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant font-body text-body-sm focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-light-error-container text-light-on-error-container font-label text-label-sm" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+            <span>2 Scam alerts</span>
+          </span>
+          <span class="px-gutter-sm py-1 rounded bg-light-surface-container-low font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Admin: S. Kollie</span>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-lg">
+
+        <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Platform Overview</h1>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">All 15 counties · Launch governance: Review-All ON</span>
+        </div>
+
+        <!-- 11 Key Admin Metrics -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm" aria-label="Platform metrics">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Registered users</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">1,420</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Total listings</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">384</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Active listings</span>
+            <span class="font-headline text-headline-md text-light-secondary tabular-nums" data-design-text-token="headline-md">296</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Pending review</span>
+            <span id="pendingMetric" class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">18</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Rejected</span>
+            <span class="font-headline text-headline-md text-light-error tabular-nums" data-design-text-token="headline-md">32</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Verified / Certified</span>
+            <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">94 / 19</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Open reports</span>
+            <span class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">7</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Scam reports</span>
+            <span class="font-headline text-headline-md text-light-error tabular-nums" data-design-text-token="headline-md">2</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Confirmations due</span>
+            <span class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">24</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Daily submissions</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">14</span>
+          </div>
+        </section>
+
+        <!-- Charts Row: Submissions Over Time & County Distribution -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Listings &amp; approvals (last 5 days)</h2>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm"><span class="w-16 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">08 Dec</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary" style="width: 78%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">14</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-16 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">07 Dec</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary" style="width: 64%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">11</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-16 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">06 Dec</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary" style="width: 85%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">16</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-16 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">05 Dec</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary" style="width: 52%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">9</span></div>
+            </div>
+          </div>
+
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Active listings by county</h2>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm"><span class="w-24 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Montserrado</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary" style="width: 82%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">242</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-24 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Margibi</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary" style="width: 24%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">28</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-24 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Bong</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary" style="width: 14%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">16</span></div>
+              <div class="flex items-center gap-gutter-sm"><span class="w-24 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Nimba</span><div class="flex-1 h-3 rounded bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-secondary" style="width: 10%;"></div></div><span class="font-mono text-body-sm tabular-nums" data-design-text-token="body-sm">10</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Listing Moderation Queue Table -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+          <div class="p-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h2 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Listing Moderation Queue</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Every new listing requires admin approval before launch publication</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">ID</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Listing</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Lister</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Location</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Price</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Risk</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Status</th>
+                  <th class="p-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="modQueueBody" class="divide-y divide-light-outline-variant"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div id="confirmDialog" class="hidden fixed inset-0 z-50 bg-light-scrim/50 flex items-center justify-center p-gutter-md">
+      <div class="w-full max-w-md bg-light-surface-container-lowest rounded-lg p-gutter-lg border border-light-outline-variant flex flex-col gap-gutter-md">
+        <h2 id="dialogTitle" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Confirm action</h2>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Reason (recorded in Audit Log)</span>
+          <input id="dialogReason" type="text" value="Photos and details verified against guidelines" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button id="dialogCancel" type="button" class="min-h-[40px] px-gutter-md rounded border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Cancel</button>
+          <button id="dialogConfirm" type="button" class="min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="4ec4f52243634b6d===../../images/room_self_contained_paynesville.jpg|||6d0fb3a934e55c3c===../../images/room_empty_redlight.jpg|||3205d597b45bb04c===../../images/room_sinkor_apartment.jpg">
+    (function () {
+      var queue = [
+        { id: 'MK-1042', title: 'Self-Contained Room in Paynesville', lister: 'Mr. Moses Tarnue', loc: 'Duport Road, Paynesville', price: '$45/mo', risk: 'Low', status: 'Pending', img: 'https://lh3.googleusercontent.com/aida/ALJJyrA3BH_iUfpNKwaWqo-COoeX3MUwTlSWgGLNvu1q5PkXKMIJGaHeEMc77r8PpghLOXExOaSOAisnm46JRWg-h-Pdo7j0Gw-Thp2I3PoT4baTvdjxvbAS4ly45uyoBXznEuhjisFR3AVEcGIrg0nTr4nqVUdU64zOjGzo3--9nPSJebsrjK2tw6YtaOOXglK74GsgZiOzPhNBib9IHlgcLGb8So_m7VGGi95bJly2QdC6Epx98wL5JAoR6ol05npCxUWfgxS0t32rz0YI' },
+        { id: 'MK-1043', title: 'Single Room near Red Light', lister: 'Jamesetta Weah', loc: 'Red Light, Paynesville', price: '$10/mo', risk: 'Price anomaly', status: 'Pending', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08' },
+        { id: 'MK-1044', title: 'Empty Room in Sinkor', lister: 'Fatu Bility', loc: '12th St, Sinkor', price: '$65/mo', risk: 'Duplicate photo', status: 'Pending', img: 'https://lh3.googleusercontent.com/aida/ALJJyrC75V1V1ti78S8j4Ym-tLwz8mAeDWM2mw3C5lTcxNyS1JB-LacbY8B3gbnemClgSj9wgBPZHCF51AXtmDICMcbRqfixAqYS9m8sy7Rtc_Bd4ahcWY4kcU62YkXs2SWgle2ddAARDsQdIE75Cr_WBll3cW6rr-zZk8PaKdCSzSrLpquTtoJbsy9tEQV71sSYARdeL4ppiGc2HemBAmIY8el8-eE3qhKYuefSzLtQsMtPFy9mA03cgV3grcRNR5Ll_Q' }
+      ];
+      var pendingAction = null;
+
+      function render() {
+        var tbody = document.getElementById('modQueueBody');
+        tbody.innerHTML = '';
+        queue.forEach(function (row) {
+          var statusCls = row.status === 'Active' ? 'bg-success-container text-on-success-container' : (row.status === 'Rejected' ? 'bg-light-error-container text-light-on-error-container' : 'bg-warning-container text-on-warning-container');
+          var riskCls = row.risk === 'Low' ? 'bg-light-surface-container-low text-light-on-surface-variant' : 'bg-light-error-container text-light-on-error-container';
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="p-gutter-sm font-mono text-body-sm tabular-nums">' + row.id + '</td>' +
+            '<td class="p-gutter-sm"><div class="flex items-center gap-gutter-sm"><img src="' + row.img + '" alt="" class="w-10 h-10 rounded object-cover shrink-0"><a href="../admin-review/AdminReview.html" class="font-title text-label-lg text-light-primary hover:underline">' + row.title + '</a></div></td>' +
+            '<td class="p-gutter-sm font-body text-body-sm">' + row.lister + '</td>' +
+            '<td class="p-gutter-sm font-body text-body-sm text-light-on-surface-variant">' + row.loc + '</td>' +
+            '<td class="p-gutter-sm font-body text-body-sm tabular-nums">' + row.price + '</td>' +
+            '<td class="p-gutter-sm"><span class="px-gutter-xs py-0.5 rounded-sm ' + riskCls + ' font-label text-label-sm">' + row.risk + '</span></td>' +
+            '<td class="p-gutter-sm"><span class="px-gutter-xs py-0.5 rounded-sm ' + statusCls + ' font-label text-label-sm">' + row.status + '</span></td>' +
+            '<td class="p-gutter-sm"><div class="flex items-center gap-gutter-xs">' +
+              '<button type="button" data-act="Active" data-id="' + row.id + '" class="act-btn min-h-[32px] px-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-sm">Approve</button>' +
+              '<button type="button" data-act="Rejected" data-id="' + row.id + '" class="act-btn min-h-[32px] px-gutter-sm rounded bg-light-error text-light-on-error font-label text-label-sm">Reject</button>' +
+            '</div></td>';
+          tbody.appendChild(tr);
+        });
+
+        document.querySelectorAll('.act-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            pendingAction = { id: btn.getAttribute('data-id'), nextStatus: btn.getAttribute('data-act') };
+            document.getElementById('dialogTitle').textContent = (pendingAction.nextStatus === 'Active' ? 'Approve ' : 'Reject ') + pendingAction.id;
+            document.getElementById('dialogReason').value = pendingAction.nextStatus === 'Active' ? 'Photos and room details verified' : 'Incomplete photos or suspicious pricing';
+            document.getElementById('confirmDialog').classList.remove('hidden');
+          });
+        });
+      }
+
+      document.getElementById('dialogCancel').addEventListener('click', function () {
+        document.getElementById('confirmDialog').classList.add('hidden');
+      });
+
+      document.getElementById('dialogConfirm').addEventListener('click', function () {
+        if (!pendingAction) return;
+        queue = queue.map(function (r) {
+          if (r.id === pendingAction.id) r.status = pendingAction.nextStatus;
+          return r;
+        });
+        document.getElementById('confirmDialog').classList.add('hidden');
+        render();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

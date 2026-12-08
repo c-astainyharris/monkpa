@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Favourites — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[430px] mx-auto bg-light-surface pb-[80px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Compact Mobile Top Navigation (Shell parity) -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <a href="../homepage/Homepage.html" class="flex items-center gap-gutter-sm" aria-label="MonKpa Home">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home_pin</span>
+        </span>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-lg text-light-primary leading-none" data-design-text-token="title-lg">MonKpa</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant leading-none mt-0.5" data-design-text-token="body-sm">Liberia</span>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../contact-history/ContactHistory.html" class="inline-flex items-center gap-gutter-xs min-h-[36px] px-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md" data-design-text-token="label-md">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">history</span>
+          <span>Contacts</span>
+        </a>
+        <a href="../auth/Auth.html" class="inline-flex items-center gap-gutter-xs min-h-[36px] px-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+          <span>Account</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md">
+
+      <div class="flex items-baseline justify-between">
+        <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Saved rooms</h1>
+        <span id="favCount" class="font-label text-label-md text-light-on-surface-variant tabular-nums" data-design-text-token="label-md">2 saved</span>
+      </div>
+
+      <!-- Saved List -->
+      <section id="favList" class="flex flex-col gap-gutter-md"></section>
+
+      <!-- Empty State -->
+      <section id="favEmpty" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-light-on-surface-variant text-[40px]" aria-hidden="true">favorite_border</span>
+        <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">No saved rooms yet</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          Tap the heart icon on any room listing to keep track of places you want to visit.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-gutter-sm pt-gutter-xs">
+          <a href="../search-results/SearchResults.html" class="min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary inline-flex items-center font-label text-label-lg" data-design-text-token="label-lg">Browse rooms</a>
+          <button id="restoreFavsBtn" type="button" class="min-h-[40px] px-gutter-md rounded border border-light-outline text-light-on-surface font-label text-label-md" data-design-text-token="label-md">Restore demo rooms</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Primary mobile navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-sm py-gutter-xs grid grid-cols-5 items-center">
+      <a href="../homepage/Homepage.html" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+      </a>
+      <a href="../search-results/SearchResults.html" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Search</span>
+      </a>
+      <a href="Favourites.html" aria-current="page" class="flex flex-col items-center justify-center min-h-[48px] text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Saved</span>
+      </a>
+      <a href="../create-listing/CreateListingWizard.html" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add_circle</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Post</span>
+      </a>
+      <a href="../auth/Auth.html" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Account</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script data-stitch-original-script="6d0fb3a934e55c3c===../../images/room_empty_redlight.jpg|||4ec4f52243634b6d===../../images/room_self_contained_paynesville.jpg">
+    (function () {
+      var initial = [
+        { id: 1, title: 'Empty Room in Red Light', price: '$25/month', loc: 'Red Light, Paynesville', badge: 'Verified', confirmed: 'Confirmed 2 days ago', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08' },
+        { id: 2, title: 'Self-Contained Room in Paynesville', price: '$45/month', loc: 'Duport Road, Paynesville', badge: 'MonKpa Certified', confirmed: 'Confirmed today', img: 'https://lh3.googleusercontent.com/aida/ALJJyrA3BH_iUfpNKwaWqo-COoeX3MUwTlSWgGLNvu1q5PkXKMIJGaHeEMc77r8PpghLOXExOaSOAisnm46JRWg-h-Pdo7j0Gw-Thp2I3PoT4baTvdjxvbAS4ly45uyoBXznEuhjisFR3AVEcGIrg0nTr4nqVUdU64zOjGzo3--9nPSJebsrjK2tw6YtaOOXglK74GsgZiOzPhNBib9IHlgcLGb8So_m7VGGi95bJly2QdC6Epx98wL5JAoR6ol05npCxUWfgxS0t32rz0YI' }
+      ];
+      var items = initial.slice();
+
+      function render() {
+        var list = document.getElementById('favList');
+        var empty = document.getElementById('favEmpty');
+        document.getElementById('favCount').textContent = items.length + ' saved';
+        list.innerHTML = '';
+        if (!items.length) {
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        items.forEach(function (item) {
+          var card = document.createElement('article');
+          card.className = 'bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col';
+          card.innerHTML =
+            '<div class="flex gap-gutter-sm p-gutter-sm">' +
+              '<img src="' + item.img + '" alt="' + item.title + '" class="w-24 h-24 rounded object-cover shrink-0">' +
+              '<div class="flex-1 flex flex-col justify-between min-w-0">' +
+                '<div>' +
+                  '<div class="flex items-center justify-between gap-gutter-xs">' +
+                    '<span class="font-headline text-title-lg text-light-primary tabular-nums">' + item.price + '</span>' +
+                    '<span class="px-gutter-xs py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">' + item.badge + '</span>' +
+                  '</div>' +
+                  '<h2 class="font-title text-title-md text-light-on-surface truncate mt-0.5">' + item.title + '</h2>' +
+                  '<p class="font-body text-body-sm text-light-on-surface-variant truncate">' + item.loc + '</p>' +
+                '</div>' +
+                '<span class="font-body text-body-sm text-light-secondary">' + item.confirmed + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="px-gutter-sm py-gutter-xs border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-sm">' +
+              '<button type="button" data-remove="' + item.id + '" class="remove-fav font-label text-label-md text-light-error min-h-[36px] px-gutter-sm">Remove</button>' +
+              '<a href="../listing-details/ListingDetails.html" class="min-h-[36px] px-gutter-md rounded bg-light-primary text-light-on-primary inline-flex items-center font-label text-label-md">Open listing</a>' +
+            '</div>';
+          list.appendChild(card);
+        });
+
+        document.querySelectorAll('.remove-fav').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = Number(btn.getAttribute('data-remove'));
+            items = items.filter(function (x) { return x.id !== id; });
+            render();
+          });
+        });
+      }
+
+      document.getElementById('restoreFavsBtn').addEventListener('click', function () {
+        items = initial.slice();
+        render();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

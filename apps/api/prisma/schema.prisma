@@ -1,0 +1,242 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+enum UserStatus {
+  active
+  restricted
+  suspended
+  deleted
+}
+enum Currency {
+  USD
+  LRD
+}
+enum PricePeriod {
+  per_month
+  per_year
+  per_night
+  one_time
+}
+enum ListingStatus {
+  draft
+  queued
+  pending
+  active
+  needs_confirmation
+  hidden
+  closed
+  expired
+  rejected
+  suspended
+}
+enum VerificationLevel {
+  none
+  verified
+  certified
+}
+enum VerificationStatus {
+  requested
+  in_progress
+  needs_info
+  approved
+  rejected
+  expired
+  revoked
+}
+enum MediaKind {
+  photo
+  video
+}
+enum ContactKind {
+  reveal
+  call_tap
+  whatsapp_tap
+}
+enum ReportReason {
+  scam
+  wrong_info
+  already_rented
+  duplicate
+  inappropriate
+  other
+}
+enum CaseStatus {
+  open
+  claimed
+  resolved
+}
+model User {
+ id String @id @default(uuid()) @db.Char(36)
+ phoneE164 String @unique @db.VarChar(16)
+ phoneVerifiedAt DateTime?
+ status UserStatus @default(active)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ profile Profile?
+ roles UserRole[]
+ listings Listing[]
+ favorites Favorite[]
+ reports Report[]
+}
+model Profile {
+ userId String @id @db.Char(36)
+ displayName String @db.VarChar(60)
+ whatsappE164 String? @db.VarChar(16)
+ avatarPublicId String? @db.VarChar(200)
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model Role {
+ id Int @id @default(autoincrement())
+ key String @unique @db.VarChar(40)
+ users UserRole[]
+}
+model UserRole {
+ userId String @db.Char(36)
+ roleId Int
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+ @@id([userId, roleId])
+}
+model County {
+ id Int @id @default(autoincrement())
+ name String @unique @db.VarChar(80)
+ districts District[]
+}
+model District {
+ id Int @id @default(autoincrement())
+ name String @db.VarChar(100)
+ countyId Int
+ county County @relation(fields: [countyId], references: [id])
+ communities Community[]
+ @@unique([countyId, name])
+}
+model Community {
+ id Int @id @default(autoincrement())
+ name String @db.VarChar(100)
+ districtId Int
+ district District @relation(fields: [districtId], references: [id])
+ listings Listing[]
+ @@unique([districtId, name])
+}
+model Category {
+ id Int @id @default(autoincrement())
+ key String @unique @db.VarChar(50)
+ label String @db.VarChar(80)
+ enabled Boolean @default(true)
+ listings Listing[]
+}
+model Listing {
+ id String @id @default(uuid()) @db.Char(36)
+ ownerId String @db.Char(36)
+ categoryId Int
+ communityId Int?
+ title String @db.VarChar(140)
+ description String? @db.VarChar(3000)
+ priceAmount BigInt
+ currency Currency
+ pricePeriod PricePeriod
+ status ListingStatus @default(draft)
+ verificationLevel VerificationLevel @default(none)
+ lastConfirmedAt DateTime?
+ bedrooms Int?
+ bathrooms Int?
+ bathroomType String? @db.VarChar(40)
+ hasWater Boolean?
+ hasCurrent Boolean?
+ furnished Boolean?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ owner User @relation(fields: [ownerId], references: [id])
+ category Category @relation(fields: [categoryId], references: [id])
+ community Community? @relation(fields: [communityId], references: [id])
+ media ListingMedia[]
+ favorites Favorite[]
+ contacts ContactEvent[]
+ reports Report[]
+ @@index([status, categoryId, priceAmount])
+ @@index([communityId, status])
+ @@index([ownerId, status])
+}
+model ListingMedia {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ kind MediaKind
+ cloudinaryPublicId String @db.VarChar(200)
+ secureUrl String? @db.VarChar(1000)
+ sortOrder Int @default(0)
+ createdAt DateTime @default(now())
+ listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+ @@index([listingId, sortOrder])
+}
+model Verification {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ level VerificationLevel
+ status VerificationStatus @default(requested)
+ evidence Json
+ decidedAt DateTime?
+ expiresAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([listingId, status])
+}
+model Favorite {
+ userId String @db.Char(36)
+ listingId String @db.Char(36)
+ createdAt DateTime @default(now())
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+ @@id([userId, listingId])
+}
+model ContactEvent {
+ id BigInt @id @default(autoincrement())
+ userId String @db.Char(36)
+ listingId String @db.Char(36)
+ kind ContactKind
+ createdAt DateTime @default(now())
+ listing Listing @relation(fields: [listingId], references: [id])
+ @@index([listingId, createdAt])
+ @@index([userId, createdAt])
+}
+model Report {
+ id String @id @default(uuid()) @db.Char(36)
+ reporterId String @db.Char(36)
+ listingId String @db.Char(36)
+ reason ReportReason
+ note String? @db.VarChar(1000)
+ createdAt DateTime @default(now())
+ reporter User @relation(fields: [reporterId], references: [id])
+ listing Listing @relation(fields: [listingId], references: [id])
+ @@index([listingId, createdAt])
+}
+model ModerationCase {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ status CaseStatus @default(open)
+ claimedBy String? @db.Char(36)
+ createdAt DateTime @default(now())
+ @@index([status, createdAt])
+}
+model SystemSetting {
+ key String @id @db.VarChar(80)
+ value Json
+ version Int @default(1)
+ updatedAt DateTime @updatedAt
+}
+model AuditLog {
+ id BigInt @id @default(autoincrement())
+ occurredAt DateTime @default(now())
+ actorId String? @db.Char(36)
+ action String @db.VarChar(60)
+ entityType String @db.VarChar(40)
+ entityId String? @db.Char(36)
+ before Json?
+ after Json?
+ requestId String @db.Char(36)
+ @@index([entityType, entityId])
+ @@index([actorId, occurredAt])
+}

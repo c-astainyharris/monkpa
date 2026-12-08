@@ -1,0 +1,701 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Post a Listing — MonKpa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#012D1D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4332',
+        'light-on-primary-container': '#E6F4EC',
+        'light-secondary': '#006E2D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCFCE7',
+        'light-on-secondary-container': '#004D1F',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5A302F',
+        'light-on-tertiary-container': '#FDE8E7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#C1C8C2',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5D0B9',
+        'dark-on-primary': '#0E3727',
+        'dark-primary-container': '#1B4332',
+        'dark-on-primary-container': '#CFE8DA',
+        'dark-secondary': '#62DF7D',
+        'dark-on-secondary': '#003914',
+        'dark-secondary-container': '#1CA64D',
+        'dark-on-secondary-container': '#00250B',
+        'dark-tertiary': '#F5B7B4',
+        'dark-on-tertiary': '#4C2524',
+        'dark-tertiary-container': '#5A302F',
+        'dark-on-tertiary-container': '#FDE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#414844',
+        'dark-on-surface-variant': '#C1C8C2',
+        'dark-outline': '#8B938D',
+        'dark-outline-variant': '#414844',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#3F6653',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[430px] mx-auto bg-light-surface pb-[88px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Task Flow Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../lister-dashboard/ListerDashboard.html" class="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Back to Lister Dashboard">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-title-lg text-light-on-surface leading-none" data-design-text-token="title-lg">Post a listing</h1>
+          <span id="stepSubtitle" class="font-body text-body-sm text-light-on-surface-variant mt-0.5 tabular-nums" data-design-text-token="body-sm">Step 1 of 7 · Choose category</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Progress Bar -->
+    <div class="w-full h-1.5 bg-light-surface-container-high">
+      <div id="progressBar" class="h-full bg-light-primary transition-all duration-surface-enter" style="width: 14.28%;"></div>
+    </div>
+
+    <!-- Interactive Step Pills (1-7) -->
+    <nav aria-label="Wizard steps" class="px-gutter-md pt-gutter-sm flex items-center justify-between gap-gutter-xs">
+      <button type="button" data-goto="1" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-primary text-light-on-primary font-label text-label-sm tabular-nums" data-design-text-token="label-sm">1</button>
+      <button type="button" data-goto="2" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">2</button>
+      <button type="button" data-goto="3" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">3</button>
+      <button type="button" data-goto="4" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">4</button>
+      <button type="button" data-goto="5" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">5</button>
+      <button type="button" data-goto="6" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">6</button>
+      <button type="button" data-goto="7" class="step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">7</button>
+    </nav>
+
+    <main class="flex-1 px-gutter-md pt-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Step 1: Choose Category -->
+      <section data-step="1" class="wizard-step flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">What are you listing?</h2>
+        <div class="grid grid-cols-2 gap-gutter-sm" id="catOptions">
+          <button type="button" data-cat="Empty Room" aria-pressed="true" class="cat-opt col-span-2 p-gutter-md rounded-md bg-light-primary text-light-on-primary border-2 border-light-primary text-left flex items-center justify-between">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md" data-design-text-token="title-md">Empty Room</span>
+              <span class="cat-sub font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">Single or self-contained room (Primary)</span>
+            </div>
+            <span class="cat-check material-symbols-outlined text-[22px]" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Apartment" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Apartment</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Whole House" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Whole House</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Shop" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Shop</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Office" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Office</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Hotel" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Hotel</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Guest House" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Guest House</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Restaurant" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Restaurant</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+          <button type="button" data-cat="Cook Shop" aria-pressed="false" class="cat-opt min-h-[44px] p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between" data-design-text-token="label-lg">
+            <span>Cook Shop</span>
+            <span class="cat-check material-symbols-outlined text-[18px] hidden" aria-hidden="true">check_circle</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 2: Property Details -->
+      <section data-step="2" class="wizard-step hidden flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Room details &amp; price</h2>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Listing title</span>
+          <input id="wTitle" type="text" value="Clean Empty Room near Red Light" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Price</span>
+            <input id="wPrice" type="number" value="25" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Currency</span>
+            <select id="wCurrency" class="min-h-[44px] px-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="USD" selected>USD ($)</option>
+              <option value="LRD">LRD (L$)</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Period</span>
+            <select id="wPeriod" class="min-h-[44px] px-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="month" selected>Monthly</option>
+              <option value="day">Daily</option>
+              <option value="year">Yearly</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Bathroom</span>
+            <select id="wBath" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="Shared" selected>Shared</option>
+              <option value="Private">Private</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Kitchen</span>
+            <select id="wKitchen" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="Shared kitchen" selected>Shared kitchen</option>
+              <option value="Private kitchen">Private kitchen</option>
+              <option value="None">None</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Electricity</span>
+            <select id="wElec" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="LEC" selected>LEC</option>
+              <option value="Solar">Solar</option>
+              <option value="Generator">Generator</option>
+              <option value="None">None</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Water source</span>
+            <select id="wWater" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="Well water" selected>Well water</option>
+              <option value="Pipe water">Pipe water</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Fence / gate</span>
+            <select id="wFence" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="Yes (gated)" selected>Yes (gated)</option>
+              <option value="No">No</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Furnished</span>
+            <select id="wFurnished" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="Unfurnished" selected>Unfurnished</option>
+              <option value="Furnished">Furnished</option>
+            </select>
+          </label>
+          <label class="col-span-2 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Months of advance rent</span>
+            <select id="wAdvance" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+              <option value="3 months" selected>3 months</option>
+              <option value="6 months">6 months</option>
+              <option value="1 month">1 month</option>
+              <option value="12 months">12 months</option>
+            </select>
+          </label>
+        </div>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Description</span>
+          <textarea id="wDesc" rows="3" class="p-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">Freshly painted room in a fenced compound with well water and LEC line.</textarea>
+        </label>
+      </section>
+
+      <!-- Step 3: Location -->
+      <section data-step="3" class="wizard-step hidden flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Where is the property?</h2>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">County (All 15 counties of Liberia)</span>
+          <select id="wCounty" class="min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+            <option value="Bomi">Bomi</option>
+            <option value="Bong">Bong</option>
+            <option value="Gbarpolu">Gbarpolu</option>
+            <option value="Grand Bassa">Grand Bassa</option>
+            <option value="Grand Cape Mount">Grand Cape Mount</option>
+            <option value="Grand Gedeh">Grand Gedeh</option>
+            <option value="Grand Kru">Grand Kru</option>
+            <option value="Lofa">Lofa</option>
+            <option value="Margibi">Margibi</option>
+            <option value="Maryland">Maryland</option>
+            <option value="Montserrado" selected>Montserrado</option>
+            <option value="Nimba">Nimba</option>
+            <option value="River Cess">River Cess</option>
+            <option value="River Gee">River Gee</option>
+            <option value="Sinoe">Sinoe</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">District</span>
+          <input id="wDistrict" type="text" value="Paynesville" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Community</span>
+          <input id="wCommunity" type="text" value="Red Light" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-0.5">
+            <span id="mapPinLabel" class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Map pin: Red Light Market area</span>
+            <span id="mapPinBadge" class="inline-flex self-start px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Pin set (6.2719° N, 10.7033° W)</span>
+          </div>
+          <button id="togglePinBtn" type="button" class="min-h-[36px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface shrink-0" data-design-text-token="label-sm">Adjust pin</button>
+        </div>
+      </section>
+
+      <!-- Step 4: Upload Photographs (3-5 required) -->
+      <section data-step="4" class="wizard-step hidden flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Upload 3–5 photographs</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          Recommended: 1) Inside the room, 2) Outside the building, 3) Bathroom or toilet.
+        </p>
+
+        <div class="grid grid-cols-3 gap-gutter-xs" id="photoGrid"></div>
+
+        <!-- Simulated upload progress bar -->
+        <div id="uploadProgressWrap" class="hidden flex flex-col gap-gutter-xs p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Uploading photo…</span>
+            <span id="uploadProgressPct" class="font-mono text-label-sm text-light-primary tabular-nums" data-design-text-token="label-sm">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div id="uploadProgressBar" class="h-full bg-light-primary transition-all duration-100" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="photoStatusBanner" class="flex items-center justify-between p-gutter-sm rounded bg-success-container text-on-success-container">
+          <span id="photoCountLabel" class="font-label text-label-md tabular-nums" data-design-text-token="label-md">3 of 5 photos uploaded (Minimum met)</span>
+          <button id="addDemoPhotoBtn" type="button" class="font-label text-label-md underline" data-design-text-token="label-md">+ Add photo</button>
+        </div>
+
+        <div id="photoErrorBanner" class="hidden p-gutter-sm rounded bg-light-error-container text-light-on-error-container flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">error</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Please upload at least 3 photos before continuing.</span>
+        </div>
+      </section>
+
+      <!-- Step 5: Contact Details -->
+      <section data-step="5" class="wizard-step hidden flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Owner contact details</h2>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Phone number</span>
+          <input id="wPhone" type="tel" value="+231 77 514 8820" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">WhatsApp number (if different)</span>
+          <input id="wWhatsApp" type="tel" value="+231 77 514 8820" class="min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline font-mono text-mono-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none">
+        </label>
+        <div class="p-gutter-sm rounded bg-success-container text-on-success-container flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified_user</span>
+            <span id="otpStatusText" class="font-label text-label-md" data-design-text-token="label-md">OTP confirmed for +231 77 514 8820</span>
+          </div>
+          <button id="resendOtpBtn" type="button" class="font-label text-label-sm underline shrink-0" data-design-text-token="label-sm">Verify new</button>
+        </div>
+      </section>
+
+      <!-- Step 6: Preview -->
+      <section data-step="6" class="wizard-step hidden flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Preview your listing</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
+          <div class="relative">
+            <img id="prevImg" src="https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08" alt="Listing preview" class="h-44 w-full object-cover">
+            <span id="prevCategory" class="absolute top-2 left-2 px-gutter-sm py-0.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm" data-design-text-token="label-sm">Empty Room</span>
+            <span id="prevPhotoCountBadge" class="absolute bottom-2 right-2 px-gutter-sm py-0.5 rounded-sm bg-light-inverse-surface text-light-inverse-on-surface font-label text-label-sm tabular-nums" data-design-text-token="label-sm">3 photos</span>
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-xs">
+            <span id="prevPrice" class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">$25/month</span>
+            <h3 id="prevTitle" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Clean Empty Room near Red Light</h3>
+            <p id="prevLoc" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Red Light, Paynesville · Montserrado</p>
+            <div class="grid grid-cols-2 gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant font-body text-body-sm text-light-on-surface">
+              <span id="prevBath" data-design-text-token="body-sm">Bathroom: Shared</span>
+              <span id="prevKitchen" data-design-text-token="body-sm">Kitchen: Shared kitchen</span>
+              <span id="prevElec" data-design-text-token="body-sm">Power: LEC</span>
+              <span id="prevWater" data-design-text-token="body-sm">Water: Well water</span>
+              <span id="prevFence" data-design-text-token="body-sm">Fence: Yes (gated)</span>
+              <span id="prevFurnished" data-design-text-token="body-sm">Furnished: Unfurnished</span>
+              <span id="prevAdvance" class="col-span-2 font-label text-label-md text-light-primary" data-design-text-token="label-md">Advance rent: 3 months</span>
+            </div>
+            <p id="prevDesc" class="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs border-t border-light-outline-variant" data-design-text-token="body-sm"></p>
+            <div class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between">
+              <span id="prevOwnerPhone" class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">+231 77 514 8820</span>
+              <span class="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">OTP verified</span>
+            </div>
+          </div>
+        </div>
+        <div class="p-gutter-sm rounded bg-warning-container text-on-warning-container flex items-start gap-gutter-xs">
+          <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">shield</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Never pay before you see the room and meet the owner. MonKpa never asks you to send money.</span>
+        </div>
+        <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-body text-body-sm" data-design-text-token="body-sm">
+          Every new listing goes to MonKpa Admin Review before publishing.
+        </div>
+      </section>
+
+      <!-- Step 7: Submitted -->
+      <section data-step="7" class="wizard-step hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm">
+        <span class="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-[28px]" aria-hidden="true">hourglass_top</span>
+        </span>
+        <span class="px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-md" data-design-text-token="label-md">Pending Review</span>
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Listing submitted!</h2>
+        <p id="submittedCopy" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          Our moderation team will review your 3 photos and details shortly. Once approved, it will go live and require 14-day availability confirmation.
+        </p>
+        <a href="../my-listings/MyListings.html" class="w-full min-h-[44px] rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-lg mt-gutter-xs" data-design-text-token="label-lg">
+          View in My Listings
+        </a>
+      </section>
+
+    </main>
+
+    <!-- Sticky Wizard Navigation -->
+    <div id="wizardFooter" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button id="prevBtn" type="button" disabled class="min-h-[44px] px-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-label text-label-lg" data-design-text-token="label-lg">Back</button>
+      <button id="nextBtn" type="button" class="flex-1 min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg" data-design-text-token="label-lg">Next step</button>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="6d0fb3a934e55c3c===../../images/room_empty_redlight.jpg|||9f41eb717399fe02===../../images/room_compound_gate.jpg|||8835b0c13398cb47===../../images/room_bathroom_shared.jpg|||9e06965712d0d807===../../images/room_elwa_compound.jpg|||b2a34e54a137218a===../../images/room_self_contained_paynesville.jpg|||6d0fb3a934e55c3c===../../images/room_empty_redlight.jpg">
+    (function () {
+      var step = 1;
+      var selectedCategory = 'Empty Room';
+      var titles = ['Choose category', 'Property details', 'Location', 'Upload photographs', 'Contact details', 'Preview', 'Submitted'];
+      var demoPool = [
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08', alt: 'Inside room' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrC0KCmEltlqpj9TbSwDnnVw1Z7cZD8qqWNtDsE5Fw69Kg7k9HU1pq4jlhcQAI-b4p0KyzoUVsuOm3aIovv5_9QGyl7OBbSrBwfX5OfYs7yILzxOqnFM_PytV_hsSQ7vVx7hrot5CWLMTABG2ds1aKNxX-mrVKa4UPPMdw6BqpCMDrZ2Tt0L2hCpmHXYDy8ztwhAi0-MkmVG_2asB8PVXC_FChNZ3MevbctWLXkOeYmek1cMhVrO9_Xk8K5Lew', alt: 'Outside building' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrCr9YR6EtVDQtESqjKDZFEa9KV0YS0GVBTAK6WbJoT0feAEZdkCMEptMVM-otR4Kx9-Ii2wnwCmo-cP6ySNK7MuKz9wKYTAOGvXirDxDbfqTKRvZeSE2IQI5oD1Q4qntsOlROSGpqAuJv6cOKk4_Y7meV4A7takgSt1be81PQrMQOF3Hx946jDg0z9jy5EtYqbe4ArGlNVrWIAq3Rj6oR-0T9Pj28GMU5W6oQWQLeGHUJgfu7McrXUz_RS3lrrk', alt: 'Shared bathroom' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDArDdR6A1ePj2GZEsSNQdQxHx5e9XCACsCasSUYGINecDmVdzp5MLA3_U9YPnsW_x6eZeSIX4y45oG6op3zqC_DedvTzJtUfWIUU4IusiqJ0ivokGJSHaCkYPFCCuYk5s30bA1bhj0PGCUCrR9vln6Q8COx06VVK_gQCytHmbLSU3fMgfep8wbFkIgp6PWwmkJ35KFzg8mpgROFYTJX0pmmgF36Pc3Wh7I0Ts2jmXMnSQdbH0oVOhVsTsW7g', alt: 'Compound yard' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDAb6LhyAoQG4VyJdqfziL7IH9o_JZAiNNfkLpp_yQd8MgK2oro0YsRcUDGWw8hNa0y9BT7w635B8UU0aIG-xpqQHT9D-4LlQNU11QVM0nW_oKmJm_XX6m6-OYUmCYhGA-K9r8wXvxMVsS0BTJ1x80HOuZCKBabuhzd0lyjYTylNwjhMRnAQ0T7WkfaiDU_cXKMw_zQJGkHzsKHk_uckCFkjVQN0St8vbuXY56KyTeI7XvrD_lVmJkHg23N4ycNnAfSiOT-08OqFNuD', alt: 'Room entrance' }
+      ];
+      var photos = demoPool.slice(0, 3);
+      var pinAdjusting = false;
+
+      function renderPhotos() {
+        var grid = document.getElementById('photoGrid');
+        grid.innerHTML = '';
+        photos.forEach(function (p, idx) {
+          var wrap = document.createElement('div');
+          wrap.className = 'relative rounded overflow-hidden border border-light-outline-variant';
+          var img = document.createElement('img');
+          img.src = p.src;
+          img.alt = p.alt;
+          img.className = 'h-24 w-full object-cover';
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.setAttribute('aria-label', 'Remove photo ' + (idx + 1));
+          rm.className = 'absolute top-1 right-1 w-6 h-6 rounded-full bg-light-inverse-surface text-light-inverse-on-surface flex items-center justify-center font-label text-label-sm';
+          rm.textContent = '×';
+          rm.addEventListener('click', function () {
+            photos.splice(idx, 1);
+            renderPhotos();
+          });
+          wrap.appendChild(img);
+          wrap.appendChild(rm);
+          grid.appendChild(wrap);
+        });
+
+        var count = photos.length;
+        var banner = document.getElementById('photoStatusBanner');
+        var label = document.getElementById('photoCountLabel');
+        var addBtn = document.getElementById('addDemoPhotoBtn');
+        var errBanner = document.getElementById('photoErrorBanner');
+
+        if (count >= 3) {
+          banner.className = 'flex items-center justify-between p-gutter-sm rounded bg-success-container text-on-success-container';
+          label.textContent = count + ' of 5 photos uploaded (Minimum met)';
+          errBanner.classList.add('hidden');
+        } else {
+          banner.className = 'flex items-center justify-between p-gutter-sm rounded bg-light-error-container text-light-on-error-container';
+          label.textContent = count + ' of 5 photos uploaded (Min 3 required)';
+        }
+        addBtn.disabled = count >= 5;
+        addBtn.textContent = count >= 5 ? 'Max 5 photos' : '+ Add photo';
+      }
+
+      function updateUI() {
+        document.querySelectorAll('.wizard-step').forEach(function (el) {
+          el.classList.toggle('hidden', Number(el.getAttribute('data-step')) !== step);
+        });
+        document.getElementById('stepSubtitle').textContent = 'Step ' + step + ' of 7 · ' + titles[step - 1];
+        document.getElementById('progressBar').style.width = ((step / 7) * 100) + '%';
+
+        document.querySelectorAll('.step-pill').forEach(function (pill) {
+          var pStep = Number(pill.getAttribute('data-goto'));
+          if (pStep === step) {
+            pill.className = 'step-pill flex-1 min-h-[32px] rounded-full bg-light-primary text-light-on-primary font-label text-label-sm tabular-nums';
+          } else if (pStep < step) {
+            pill.className = 'step-pill flex-1 min-h-[32px] rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums';
+          } else {
+            pill.className = 'step-pill flex-1 min-h-[32px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums';
+          }
+        });
+
+        var prevBtn = document.getElementById('prevBtn');
+        var nextBtn = document.getElementById('nextBtn');
+        prevBtn.disabled = step === 1;
+        prevBtn.classList.toggle('bg-light-surface-container-low', step === 1);
+        prevBtn.classList.toggle('text-light-on-surface-variant', step === 1);
+        prevBtn.classList.toggle('text-light-on-surface', step > 1);
+
+        if (step === 6) {
+          var curr = document.getElementById('wCurrency').value === 'USD' ? '$' : 'L$';
+          var period = document.getElementById('wPeriod').value;
+          document.getElementById('prevImg').src = photos[0] ? photos[0].src : 'https://lh3.googleusercontent.com/aida/ALJJyrBrsTCFAgmAqfWx8TD0pDrzCrXFlowH0-Twjf-kcw980rKR4ysQSYIRloGvsLsaoQCo7j6Dw9xYZ40Ze0_-wEUk1M2JdsGodubnkR07TqQP5NMYylgjqduhDPfQXrEpHBigdrgQOjpxkGRXZMQLi36cagYi_trdSY5g4uhB8YJStp5vVatsBZOLpyTVlyYhTF2Xgzxe60ZWFZkTiqgYqX2m-C6O0DwpS1NP_Rgd9PKZgz_hbwjYynQpXG1Xs08';
+          document.getElementById('prevCategory').textContent = selectedCategory;
+          document.getElementById('prevPhotoCountBadge').textContent = photos.length + ' photos';
+          document.getElementById('prevPrice').textContent = curr + document.getElementById('wPrice').value + '/' + period;
+          document.getElementById('prevTitle').textContent = document.getElementById('wTitle').value;
+          document.getElementById('prevLoc').textContent = document.getElementById('wCommunity').value + ', ' + document.getElementById('wDistrict').value + ' · ' + document.getElementById('wCounty').value;
+          document.getElementById('prevBath').textContent = 'Bathroom: ' + document.getElementById('wBath').value;
+          document.getElementById('prevKitchen').textContent = 'Kitchen: ' + document.getElementById('wKitchen').value;
+          document.getElementById('prevElec').textContent = 'Power: ' + document.getElementById('wElec').value;
+          document.getElementById('prevWater').textContent = 'Water: ' + document.getElementById('wWater').value;
+          document.getElementById('prevFence').textContent = 'Fence: ' + document.getElementById('wFence').value;
+          document.getElementById('prevFurnished').textContent = 'Furnished: ' + document.getElementById('wFurnished').value;
+          document.getElementById('prevAdvance').textContent = 'Advance rent: ' + document.getElementById('wAdvance').value;
+          document.getElementById('prevDesc').textContent = document.getElementById('wDesc').value;
+          document.getElementById('prevOwnerPhone').textContent = document.getElementById('wPhone').value;
+          nextBtn.textContent = 'Submit for review';
+        } else if (step === 7) {
+          document.getElementById('submittedCopy').textContent =
+            'Our moderation team will review your ' + photos.length + ' photos and details shortly. Once approved, it will go live and require 14-day availability confirmation.';
+          document.getElementById('wizardFooter').classList.add('hidden');
+        } else {
+          document.getElementById('wizardFooter').classList.remove('hidden');
+          nextBtn.textContent = 'Next step';
+        }
+      }
+
+      // Step 1 category selection
+      document.querySelectorAll('.cat-opt').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectedCategory = btn.getAttribute('data-cat');
+          document.querySelectorAll('.cat-opt').forEach(function (b) {
+            var isPrimary = b.getAttribute('data-cat') === 'Empty Room';
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            var check = b.querySelector('.cat-check');
+            var sub = b.querySelector('.cat-sub');
+            if (active) {
+              b.className = 'cat-opt ' + (isPrimary ? 'col-span-2 p-gutter-md ' : 'min-h-[44px] p-gutter-sm ') + 'rounded-md bg-light-primary text-light-on-primary border-2 border-light-primary text-left flex items-center justify-between font-title text-label-lg';
+              if (check) check.classList.remove('hidden');
+              if (sub) sub.className = 'cat-sub font-body text-body-sm text-light-on-primary-container';
+            } else {
+              b.className = 'cat-opt ' + (isPrimary ? 'col-span-2 p-gutter-md ' : 'min-h-[44px] p-gutter-sm ') + 'rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left font-title text-label-lg text-light-on-surface flex items-center justify-between';
+              if (check) check.classList.add('hidden');
+              if (sub) sub.className = 'cat-sub font-body text-body-sm text-light-on-surface-variant';
+            }
+          });
+        });
+      });
+
+      // Step pills navigation
+      document.querySelectorAll('.step-pill').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          var target = Number(pill.getAttribute('data-goto'));
+          if (step === 4 && target > 4 && photos.length < 3) {
+            document.getElementById('photoErrorBanner').classList.remove('hidden');
+            return;
+          }
+          step = target;
+          updateUI();
+        });
+      });
+
+      // Step 3 map pin toggle
+      document.getElementById('togglePinBtn').addEventListener('click', function () {
+        pinAdjusting = !pinAdjusting;
+        var badge = document.getElementById('mapPinBadge');
+        var label = document.getElementById('mapPinLabel');
+        var btn = document.getElementById('togglePinBtn');
+        var comm = document.getElementById('wCommunity').value || 'Community';
+        if (pinAdjusting) {
+          label.textContent = 'Map pin: ' + comm + ' (tap Confirm to lock)';
+          badge.className = 'inline-flex self-start px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm';
+          badge.textContent = 'Adjusting pin…';
+          btn.textContent = 'Confirm pin';
+        } else {
+          label.textContent = 'Map pin: ' + comm + ' area';
+          badge.className = 'inline-flex self-start px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm';
+          badge.textContent = 'Pin set (6.2719° N, 10.7033° W)';
+          btn.textContent = 'Adjust pin';
+        }
+      });
+
+      // Step 4 simulated upload + add photo
+      document.getElementById('addDemoPhotoBtn').addEventListener('click', function () {
+        if (photos.length >= 5) return;
+        var wrap = document.getElementById('uploadProgressWrap');
+        var bar = document.getElementById('uploadProgressBar');
+        var pct = document.getElementById('uploadProgressPct');
+        wrap.classList.remove('hidden');
+        bar.style.width = '25%';
+        pct.textContent = '25%';
+        setTimeout(function () {
+          bar.style.width = '100%';
+          pct.textContent = '100%';
+          setTimeout(function () {
+            wrap.classList.add('hidden');
+            bar.style.width = '0%';
+            var nextDemo = demoPool[photos.length % demoPool.length];
+            photos.push(nextDemo);
+            renderPhotos();
+          }, 120);
+        }, 180);
+      });
+
+      // Step 5 OTP verify button
+      document.getElementById('resendOtpBtn').addEventListener('click', function () {
+        var phone = document.getElementById('wPhone').value || '+231 77 514 8820';
+        document.getElementById('otpStatusText').textContent = 'OTP confirmed for ' + phone;
+      });
+
+      document.getElementById('nextBtn').addEventListener('click', function () {
+        if (step === 4 && photos.length < 3) {
+          document.getElementById('photoErrorBanner').classList.remove('hidden');
+          return;
+        }
+        if (step < 7) { step += 1; updateUI(); }
+      });
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (step > 1) { step -= 1; updateUI(); }
+      });
+
+      renderPhotos();
+      updateUI();
+    })();
+  </script>
+
+
+</body></html>
