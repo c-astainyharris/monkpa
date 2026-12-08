@@ -1,3 +1,58 @@
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
-export async function getListings(params:Record<string,string>={}) { const q=new URLSearchParams(params); const r=await fetch(`${API}/listings?${q}`); if(!r.ok) throw new Error('Could not load listings'); return r.json(); }
-export async function getListing(id:string) { const r=await fetch(`${API}/listings/${id}`); if(!r.ok) throw new Error('Listing not found'); return r.json(); }
+
+type ApiListing = {
+  id: string;
+  category?: string | { label?: string };
+  community?: {
+    name?: string;
+    district?: { name?: string; county?: { name?: string } };
+  } | null;
+  media?: Array<{ secureUrl?: string | null; url?: string }>;
+  [key: string]: unknown;
+};
+
+function normalizeListing(raw: ApiListing) {
+  return {
+    ...raw,
+    category: typeof raw.category === 'string' ? raw.category : raw.category?.label,
+    community: raw.community?.name ?? '',
+    district: raw.community?.district?.name ?? '',
+    county: raw.community?.district?.county?.name ?? '',
+    media: (raw.media ?? []).map((item) => ({
+      url: item.secureUrl || item.url || undefined,
+    })),
+  };
+}
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(`${API}${path}`);
+  if (!response.ok) {
+    let message = 'The request could not be completed.';
+    try {
+      const body = await response.json();
+      message = body?.error?.message || message;
+    } catch {
+      // Keep the general message when the API does not return JSON.
+    }
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getListings(params: Record<string, string> = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value.trim()) query.set(key, value.trim());
+  });
+
+  const suffix = query.size ? `?${query.toString()}` : '';
+  const response = await request<{ items: ApiListing[] }>(`/listings${suffix}`);
+  return { items: (response.items ?? []).map(normalizeListing) };
+}
+
+export async function getListing(id: string) {
+  const response = await request<{ item: ApiListing }>(
+    `/listings/${encodeURIComponent(id)}`,
+  );
+  return { item: response.item ? normalizeListing(response.item) : null };
+}
