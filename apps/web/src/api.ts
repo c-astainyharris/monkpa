@@ -36,7 +36,7 @@ async function request<T>(path: string): Promise<T> {
     let message = 'The request could not be completed.';
     try {
       const body = await response.json();
-      message = body?.error?.message || message;
+      message = body?.detail || body?.error?.message || message;
     } catch {
       // Keep the general message when the API does not return JSON.
     }
