@@ -4,7 +4,7 @@ Status: implemented on `main`; local migration execution and build verification 
 
 ## Migration
 
-`apps/api/prisma/migrations/20261208120000_listing_foundation/migration.sql`
+`apps/api/prisma/migrations/20261208230000_listing_foundation/migration.sql`
 
 This is an additive migration after the immutable `20261208225453_init` baseline. It does not drop, rename, rewrite or backfill existing columns or rows.
 
@@ -49,6 +49,8 @@ npm run build
 ```
 
 Review the generated Prisma client and build output. Then apply the committed migration to the existing local database using the repository's migration workflow (the package currently exposes `db:migrate`, which runs `prisma migrate dev --name init`; if Prisma reports that this creates an unintended new migration, stop and use `prisma migrate deploy` through the API workspace instead).
+
+Apply the committed migration from the API workspace with `npx prisma migrate deploy` (not `migrate dev --name init`). The API workspace Prisma config loads the repository-root `.env` and points to `prisma/migrations`.
 
 After applying, verify:
 
