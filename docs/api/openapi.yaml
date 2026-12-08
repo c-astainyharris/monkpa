@@ -1,0 +1,124 @@
+openapi: 3.1.0
+info:
+  title: MonKpa API
+  version: 0.1.0
+  description: Initial public read API contract. Authenticated write operations are added in later implementation work packages.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        '200':
+          description: API health
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, service, timestamp]
+                properties:
+                  ok: { type: boolean }
+                  service: { type: string }
+                  timestamp: { type: string, format: date-time }
+  /categories:
+    get:
+      operationId: getCategories
+      responses:
+        '200':
+          description: Enabled listing categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object }
+  /locations/counties:
+    get:
+      operationId: getCounties
+      responses:
+        '200':
+          description: County, district and community hierarchy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object }
+  /listings:
+    get:
+      operationId: getListings
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: category
+          schema: { type: string }
+      responses:
+        '200':
+          description: Public listings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object }
+        '500':
+          $ref: '#/components/responses/Problem'
+  /listings/{id}:
+    get:
+      operationId: getListing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Public listing detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item]
+                properties:
+                  item: { type: object }
+        '404':
+          $ref: '#/components/responses/Problem'
+components:
+  headers:
+    RequestId:
+      description: Server-generated request identifier for support and log correlation.
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: Problem Details error response
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, detail, requestId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        requestId: { type: string, format: uuid }
+        errors: {}
