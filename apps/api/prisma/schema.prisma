@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -82,6 +81,7 @@ model User {
  listings Listing[]
  favorites Favorite[]
  reports Report[]
+ listingStatusChanges ListingStatusHistory[]
 }
 model Profile {
  userId String @id @db.Char(36)
@@ -138,11 +138,18 @@ model Listing {
  title String @db.VarChar(140)
  description String? @db.VarChar(3000)
  priceAmount BigInt
+ priceAmountMinor BigInt?
  currency Currency
  pricePeriod PricePeriod
  status ListingStatus @default(draft)
  verificationLevel VerificationLevel @default(none)
  lastConfirmedAt DateTime?
+ confirmDueAt DateTime?
+ expiresAt DateTime?
+ slug String? @unique @db.VarChar(180)
+ attributes Json?
+ version Int @default(1)
+ deletedAt DateTime?
  bedrooms Int?
  bathrooms Int?
  bathroomType String? @db.VarChar(40)
@@ -158,9 +165,27 @@ model Listing {
  favorites Favorite[]
  contacts ContactEvent[]
  reports Report[]
+ statusHistory ListingStatusHistory[]
  @@index([status, categoryId, priceAmount])
  @@index([communityId, status])
  @@index([ownerId, status])
+ @@index([status, categoryId, priceAmountMinor])
+ @@index([deletedAt, status])
+}
+model ListingStatusHistory {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ fromStatus ListingStatus?
+ toStatus ListingStatus
+ actorId String? @db.Char(36)
+ reasonCode String? @db.VarChar(60)
+ note String? @db.VarChar(1000)
+ requestId String @db.Char(36)
+ occurredAt DateTime @default(now())
+ listing Listing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+ actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+ @@index([listingId, occurredAt])
+ @@index([actorId, occurredAt])
 }
 model ListingMedia {
  id String @id @default(uuid()) @db.Char(36)
