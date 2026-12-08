@@ -153,19 +153,22 @@ The diagram is logical, not a literal statement that every relationship must use
 - Concurrency: listing edits use integer version plus ETag/If-Match; stale writes return 412.
 - Status: all listing status transitions go through a domain service and create history/audit/outbox records in one transaction.
 
-## 6. Decisions required before DDL
+## 6. Confirmed decisions and remaining design decisions
 
-These are explicit design gates, not assumptions to silently encode:
+The product owner has confirmed the following:
 
-1. **Money interpretation:** confirm whether current `priceAmount=2500` means 2,500 USD or 25.00 USD. Then define LRD/USD minor-unit policy and migration/backfill formula. New API contract remains `amountMinor: string`.
-2. **Listing location granularity:** may a published listing be at county/district level, or must it always have a community? Drafts can remain incomplete.
-3. **Coordinates and privacy:** decide whether public location is community centroid/approximate coordinates only, with exact owner address kept private. Never expose exact residential coordinates by default.
+1. **Money representation — confirmed:** persist all prices as integer minor units (100 cents per USD or LRD major unit). Never store or calculate persisted prices as floating-point values. API payloads use `{ amountMinor: string, currency }`. Example: USD 25.00 is `amountMinor: "2500"`. The current seeded `priceAmount=2500` is not automatically converted or reinterpreted; first establish its intended displayed value and then migrate/backfill explicitly.
+2. **Public listing location — confirmed:** every public/published listing must have county, district and community. Drafts may be incomplete. Publish validation must verify that the selected community belongs to the selected district and that district belongs to the selected county.
+
+The following remain design decisions to resolve as their work packages begin:
+
+3. **Coordinates and privacy:** public location should use community centroid/approximate coordinates only, with exact owner address kept private. Never expose exact residential coordinates by default.
 4. **MySQL spatial search:** decide whether launch requires spatial indexes or whether county/district/community filtering is sufficient. Do not introduce GIS complexity without a Phase 1 requirement.
 5. **Search text:** decide between MySQL FULLTEXT and bounded LIKE search for launch. This affects migration SQL and index strategy.
-6. **Refresh-token storage:** confirm cookie-based web session and whether mobile/USSD channels require a separate session/token model. Store only hashes.
+6. **Refresh-token storage:** finalize cookie-based web session and whether mobile/USSD channels require a separate session/token model. Store only hashes.
 7. **Audit immutability:** approve operational DB roles/grants and backup retention. A Prisma model alone cannot make a table immutable.
 8. **Open-report uniqueness:** choose nullable `openKey` strategy compatible with MySQL unique-null semantics, or transactional locking.
-9. **Category schema ownership:** decide whether category field schema is edited only by super-admin and how old listings are handled when a schema changes.
+9. **Category schema ownership:** category field schema is to be super-admin controlled; define how existing listings are handled when a schema changes.
 10. **Gazetteer source:** identify a trusted source/approved dataset for district and community names; seed only verified records.
 
 ## 7. Safe migration plan
