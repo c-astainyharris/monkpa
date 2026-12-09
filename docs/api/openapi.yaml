@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: MonKpa API
   version: 0.1.0
-  description: Initial public read API contract. Authenticated write operations are added in later implementation work packages.
+  description: >-
+    Phone sign-in, the gazetteer, public listing search and read, and draft creation and
+    submit-for-review. Protected routes need the session cookie from phone sign-in.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -40,12 +42,136 @@ paths:
                   items:
                     type: array
                     items: { type: object }
+  /auth/otp/request:
+    post:
+      operationId: requestOtp
+      summary: Send a 6-digit sign-in code (same answer whether or not the number has an account)
+      description: >-
+        5 codes per number per hour and 10 per day, 30 seconds between sends, per-IP limit.
+        Only +231 numbers while auth.liberia_only is on. A locked number answers 423.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, ageConfirmed]
+              properties:
+                phone: { type: string, example: '0770 123 456' }
+                channel: { type: string, enum: [sms, whatsapp], default: sms }
+                ageConfirmed: { type: boolean, enum: [true] }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: boolean }
+                  channel: { type: string }
+                  to: { type: string, example: '+231 ••• ••3 456' }
+                  expiresInSeconds: { type: integer, example: 300 }
+                  resendAfterSeconds: { type: integer, example: 30 }
+        '422': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      summary: Check the code and start a session (sets mk_at, mk_rt and mk_csrf cookies)
+      description: >-
+        Wrong or expired code → 400 invalid_code; the 5th wrong code locks the number for 15
+        minutes and later attempts answer 423 locked with Retry-After. A used code answers
+        400 invalid_code. The first sign-in creates the account (one per number).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/Me' }
+                  isNew: { type: boolean }
+                  csrfToken: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotate the refresh cookie and issue a new access cookie
+      description: Presenting a refresh token that was already rotated ends every session in its family (401).
+      responses:
+        '200': { description: New cookies set }
+        '401': { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End this device's session and clear the cookies
+      responses:
+        '204': { description: Signed out }
+  /auth/csrf:
+    get:
+      operationId: getCsrfToken
+      summary: The token to send in X-CSRF-Token on every POST, PATCH and DELETE
+      responses:
+        '200':
+          description: Token (also set as the mk_csrf cookie)
+          content:
+            application/json:
+              schema: { type: object, properties: { csrfToken: { type: string } } }
+  /users/me:
+    get:
+      operationId: getMe
+      summary: The signed-in user
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { $ref: '#/components/schemas/Me' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateMe
+      summary: Set the display name (required on first sign-in) and WhatsApp number
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 60 }
+                whatsappPhone: { type: string, nullable: true }
+      responses:
+        '200': { description: Updated }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /locations/counties:
     get:
       operationId: getCounties
+      summary: All 15 counties (cached 1 hour)
       responses:
         '200':
-          description: County, district and community hierarchy
+          description: Counties
           content:
             application/json:
               schema:
@@ -54,7 +180,187 @@ paths:
                 properties:
                   items:
                     type: array
-                    items: { type: object }
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Place'
+                        - type: object
+                          properties: { districtCount: { type: integer } }
+  /locations/counties/{id}/districts:
+    get:
+      operationId: getDistricts
+      summary: Districts of a county (cached 1 hour)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Districts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Place'
+                        - type: object
+                          properties:
+                            countyId: { type: string, format: uuid }
+                            communityCount: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /locations/districts/{id}/communities:
+    get:
+      operationId: getCommunities
+      summary: Communities of a district, optionally filtered by name or alias (cached 1 hour)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: q, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: Communities
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Place'
+                        - type: object
+                          properties:
+                            districtId: { type: string, format: uuid }
+                            matchedAlias: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /locations/communities:
+    get:
+      operationId: searchCommunities
+      summary: Search every community by name or local spelling ("Redlight" finds Red Light)
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+        - { in: query, name: countyId, schema: { type: string, format: uuid } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Matches, best first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Place'
+                        - type: object
+                          properties:
+                            matchedAlias: { type: string, description: The local spelling that matched, when it was an alias }
+                            district: { $ref: '#/components/schemas/PlaceRef' }
+                            county: { $ref: '#/components/schemas/PlaceRef' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/locations/counties/{id}:
+    patch:
+      operationId: updateCounty
+      summary: Super admin edits a county's aliases or reference point (audited)
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlacePatch' }
+      responses:
+        '200': { description: Updated }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/locations/districts:
+    post:
+      operationId: createDistrict
+      summary: Super admin adds a district (audited)
+      security: [{ session: [] }, { devUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PlaceCreate'
+                - type: object
+                  required: [countyId]
+                  properties: { countyId: { type: string, format: uuid } }
+      responses:
+        '201': { description: Created }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/locations/districts/{id}:
+    patch:
+      operationId: updateDistrict
+      summary: Super admin renames a district or edits aliases and coordinates (audited)
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlacePatch' }
+      responses:
+        '200': { description: Updated }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/locations/communities:
+    post:
+      operationId: createCommunity
+      summary: Super admin adds a community (audited)
+      security: [{ session: [] }, { devUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PlaceCreate'
+                - type: object
+                  required: [districtId]
+                  properties: { districtId: { type: string, format: uuid } }
+      responses:
+        '201': { description: Created }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/locations/communities/{id}:
+    patch:
+      operationId: updateCommunity
+      summary: Super admin renames a community or edits aliases and coordinates (audited)
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlacePatch' }
+      responses:
+        '200': { description: Updated }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /listings:
     get:
       operationId: getListings
@@ -64,7 +370,62 @@ paths:
           schema: { type: string, maxLength: 100 }
         - in: query
           name: category
+          description: A category key, a comma list of keys (hotel,guest_house), or part of a label.
           schema: { type: string }
+        - in: query
+          name: countyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: districtId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: communityId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: currency
+          description: Required when priceMin or priceMax is set; only listings in this currency match.
+          schema: { type: string, enum: [USD, LRD] }
+        - in: query
+          name: priceMin
+          description: Major units (25 = $25).
+          schema: { type: number, minimum: 0 }
+        - in: query
+          name: priceMax
+          description: Major units (25 = $25).
+          schema: { type: number, minimum: 0 }
+        - in: query
+          name: bedrooms
+          schema: { type: integer, minimum: 0 }
+        - in: query
+          name: bathroomType
+          schema: { type: string, enum: [private, shared] }
+        - in: query
+          name: waterSource
+          schema: { type: string, enum: [pipe, well, pump, none] }
+        - in: query
+          name: power
+          schema: { type: string, enum: [lec, solar, generator, none] }
+        - in: query
+          name: kitchen
+          schema: { type: string, enum: [private, shared, none] }
+        - in: query
+          name: hasFence
+          schema: { type: boolean }
+        - in: query
+          name: furnished
+          schema: { type: boolean }
+        - in: query
+          name: verifiedOnly
+          schema: { type: boolean }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [relevant, newest, price_asc, confirmed], default: relevant }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
       responses:
         '200':
           description: Public listings
@@ -72,16 +433,80 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, page, pageSize, total]
                 properties:
                   items:
                     type: array
                     items: { type: object }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+                  total: { type: integer }
+        '422':
+          $ref: '#/components/responses/Problem'
         '500':
           $ref: '#/components/responses/Problem'
+    post:
+      operationId: createListing
+      summary: Create a draft listing owned by the signed-in user
+      security: [{ session: [] }, { devUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateListing' }
+      responses:
+        '201':
+          description: Draft created; not visible publicly. `notices` explains any removed phone numbers or links. ETag holds the version for If-Match.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, notices]
+                properties:
+                  item: { $ref: '#/components/schemas/OwnerListing' }
+                  notices: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/submit:
+    post:
+      operationId: submitListing
+      summary: Submit a draft or rejected listing for super-admin review
+      description: >-
+        draft → pending (or queued when the daily review cap is reached); rejected → pending.
+        Checks in this order: map pin inside the county, 3–5 photos (422 photos.min / photos.max),
+        the category's required fields (422 validation_failed, each missing field named), the
+        per-lister cap. Adds review risk flags (duplicate_image when a photo hash matches another
+        account's live listing; scam_phrase) without blocking.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, notices]
+                properties:
+                  item: { $ref: '#/components/schemas/OwnerListing' }
+                  notices: { type: array, items: { type: string, enum: ['Waiting for review', 'In line for review'] } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /listings/{id}:
     get:
       operationId: getListing
+      description: >
+        Public detail. Signed-in callers also get viewer.saved and viewer.isOwner. The owner's
+        phone number is never part of this response (REQ-CON-001); it comes only from
+        POST /listings/{id}/contact-reveal. verification is present only for an approved,
+        unexpired check (Verified 60 days, Certified 90 days) and lists what was checked, never
+        the evidence.
       parameters:
         - in: path
           name: id
@@ -96,10 +521,604 @@ paths:
                 type: object
                 required: [item]
                 properties:
-                  item: { type: object }
+                  item:
+                    type: object
+                    properties:
+                      verification:
+                        nullable: true
+                        type: object
+                        properties:
+                          level: { type: string, enum: [verified, certified] }
+                          decidedAt: { type: string, format: date-time }
+                          expiresAt: { type: string, format: date-time }
+                          checks:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                key: { type: string, enum: [photos, photos_video, admin_call, ownership, field_visit] }
+                                at: { type: string, format: date-time, nullable: true }
+                      owner:
+                        type: object
+                        properties:
+                          name: { type: string, nullable: true }
+                          initials: { type: string }
+                          phoneConfirmed: { type: boolean }
+                          publishedAt: { type: string, format: date-time }
+                      viewer:
+                        type: object
+                        properties:
+                          signedIn: { type: boolean }
+                          saved: { type: boolean }
+                          isOwner: { type: boolean }
         '404':
           $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateListing
+      description: >
+        REQ-LST-001 edit and draft autosave. If-Match with the version is required (428 when
+        missing, 412 when stale). Phone numbers and links are stripped (notice returned). The
+        category can change only while draft or rejected. A change to price, currency, period or
+        location on a live listing sends it back to pending while moderation.review_all is on, and
+        suspends its badge until re-approved. Closed, expired and suspended listings cannot be edited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: If-Match
+          required: true
+          schema: { type: string, example: '"3"' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateListing' }
+      responses:
+        '200': { description: The listing as its owner sees it, with notices }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteListing
+      description: Soft delete by the owner (kept for history). Not while suspended.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /popular-communities:
+    get:
+      operationId: getPopularCommunities
+      description: Communities with the most listings in search now (home screen "Featured communities"). Cached 5 minutes.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 12, default: 4 }
+      responses:
+        '200':
+          description: Communities with their listing counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        district: { $ref: '#/components/schemas/PlaceRef' }
+                        county: { $ref: '#/components/schemas/PlaceRef' }
+                        rooms: { type: integer }
+  /listings/{id}/contact-reveal:
+    post:
+      operationId: revealContact
+      description: >
+        REQ-CON-001. Returns the owner's number with tel: and WhatsApp links (the WhatsApp link
+        pre-fills the listing title and URL). Writes a contact_events row (kind reveal). Limits:
+        contact.reveal.per_hour (30) and contact.reveal.per_day (100); 429 with Retry-After.
+        Revealing the same listing again within 24 hours returns the number without a new row
+        and without using the limit.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The owner's contact details (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contact:
+                    type: object
+                    properties:
+                      name: { type: string, nullable: true }
+                      phone: { type: string, example: '+231775148820' }
+                      whatsapp: { type: string }
+                      callUrl: { type: string, example: 'tel:+231775148820' }
+                      whatsappUrl: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /contact-events:
+    post:
+      operationId: recordContactTap
+      description: Call and WhatsApp taps, counted for the lister dashboard (labelled taps, not calls).
+      security: [{ session: [] }, { devUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [listingId, kind]
+              properties:
+                listingId: { type: string, format: uuid }
+                kind: { type: string, enum: [call_tap, whatsapp_tap] }
+      responses:
+        '204': { description: Recorded }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /users/me/contacts:
+    get:
+      operationId: getContactHistory
+      description: REQ-FAV-001 contact history. One row per listing the user revealed, called or messaged, newest first (50 at most). Never includes phone numbers.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200':
+          description: Contact history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        listingId: { type: string, format: uuid }
+                        kind: { type: string, enum: [reveal, call_tap, whatsapp_tap] }
+                        at: { type: string, format: date-time }
+                        listing: { $ref: '#/components/schemas/ListingSummary' }
+  /favorites:
+    get:
+      operationId: getFavorites
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200':
+          description: Saved listings, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        listingId: { type: string, format: uuid }
+                        savedAt: { type: string, format: date-time }
+                        listing: { $ref: '#/components/schemas/ListingSummary' }
+  /favorites/{listingId}:
+    put:
+      operationId: saveFavorite
+      description: Idempotent. Only listings in search can be saved.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: listingId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Saved }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: removeFavorite
+      description: Idempotent; 204 whether or not it was saved.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: listingId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Removed }
+  /reports:
+    post:
+      operationId: reportListing
+      description: >
+        REQ-RPT-001. Reasons scam, wrong_info, already_rented, duplicate, inappropriate, other.
+        One open report per user per listing (409). The report joins the listing's open
+        moderation case or opens one. A scam report, or reports from 3 different users within
+        7 days, makes the case high priority. With report.scam.auto_hide on, a scam report hides
+        the listing (status hidden) until the super admin reviews it. 10 reports a day per user.
+        You cannot report your own listing (422 report.own_listing).
+      security: [{ session: [] }, { devUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [listingId, reason]
+              properties:
+                listingId: { type: string, format: uuid }
+                reason: { type: string, enum: [scam, wrong_info, already_rented, duplicate, inappropriate, other] }
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Report saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      reason: { type: string }
+                      createdAt: { type: string, format: date-time }
+                  listingHidden: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /me/listings:
+    get:
+      operationId: getMyListings
+      description: >
+        REQ-LST-001. The signed-in user's listings in every status, newest change first, with counts per status. A rejected listing carries its reason code and note.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: '{ items: OwnerListing[], counts }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /me/listings/{id}:
+    get:
+      operationId: getMyListing
+      description: >
+        One of your listings, with its ETag for If-Match.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The listing as its owner sees it (OwnerListing) }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/close:
+    post:
+      operationId: closeListing
+      description: >
+        Owner closes a listing (rented, sold or withdrawn); it leaves search at once.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [rented, sold, withdrawn] }
+      responses:
+        '200': { description: The listing as its owner sees it (OwnerListing) }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/confirm-availability:
+    post:
+      operationId: confirmAvailability
+      description: >
+        Owner confirms the place is still free: active again, lastConfirmedAt now, confirmDueAt and expiresAt from the category's intervals.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The listing as its owner sees it (OwnerListing) }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/media/sign:
+    post:
+      operationId: signMediaUpload
+      description: >
+        REQ-MED-001. Signed upload for one photo or the video. Cloudinary mode returns the upload URL and signed fields (folder per listing; the upload preset enforces 10 MB photos, 100 MB / 60 s video, formats, metadata stripping and phash). Local mode (development) returns an API URL that takes the file as the request body. Refused when the listing already has 5 photos or 1 video.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [photo, video] }
+      responses:
+        '200': { description: '{ mode, uploadUrl, fields?, rules }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/media:
+    post:
+      operationId: registerMedia
+      description: >
+        Cloudinary mode: record an upload. The upload result's signature must match and the public id must be in this listing's folder. A new photo on a live listing sends it back to review.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, publicId, version, signature, secureUrl]
+              properties:
+                kind: { type: string, enum: [photo, video] }
+                publicId: { type: string }
+                version: { type: string }
+                signature: { type: string }
+                secureUrl: { type: string, format: uri }
+                width: { type: integer }
+                height: { type: integer }
+                bytes: { type: integer }
+                format: { type: string }
+                duration: { type: number }
+                phash: { type: string }
+      responses:
+        '201': { description: Updated OwnerListing }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/media/local:
+    post:
+      operationId: uploadMediaLocal
+      description: >
+        Development only (MEDIA_MODE=local). The file is the body (image/jpeg, image/png, image/webp, image/heic; video/mp4, video/quicktime, video/webm). 413 over 10 MB for photos, 415 for other types (SVG refused). Optional headers X-Image-Hash (16-hex dHash), X-Image-Width, X-Image-Height.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: kind
+          schema: { type: string, enum: [photo, video], default: photo }
+      responses:
+        '201': { description: Updated OwnerListing }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/media/{mediaId}:
+    delete:
+      operationId: deleteMedia
+      description: >
+        Remove a photo or the video. A live listing keeps at least 3 photos; removal sends it back to review.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: mediaId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The listing as its owner sees it (OwnerListing) }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/media/order:
+    put:
+      operationId: reorderMedia
+      description: >
+        New order of every photo and video; the first photo is the cover. Not a material edit.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '200': { description: The listing as its owner sees it (OwnerListing) }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/overview:
+    get:
+      operationId: adminOverview
+      description: >
+        REQ-MOD-001. Staff (super_admin, admin, moderator). Users, listings by status, badges, open reports, scam alerts, confirmations due, submissions today.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: '{ reviewAll, metrics }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/reason-codes:
+    get:
+      operationId: reasonCodes
+      description: >
+        Reason codes for approve and reject.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: '{ approve, reject }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/moderation/queue:
+    get:
+      operationId: reviewQueue
+      description: >
+        Listings waiting for a decision: pending (default), queued (over the daily cap) or suspended (scam report). Highest risk first (risk flags, open reports), then longest waiting. Includes the lister's number.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, queued, suspended], default: pending }
+      responses:
+        '200': { description: '{ status, items }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/listings/{id}:
+    get:
+      operationId: adminListing
+      description: >
+        Everything the reviewer needs: photos, video, details, pin, lister with phone, last 20 status changes, reports.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: '{ item }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/listings/{id}/approve:
+    post:
+      operationId: approveListing
+      description: >
+        pending or queued → active (publishedAt, lastConfirmedAt, confirmDueAt, expiresAt set; a badge suspended by a material edit returns if its check is still valid); suspended → active (cleared). Status history and audit row (actor, before, after, reason, note) in one transaction; open report cases resolved. Exactly one of two concurrent decisions wins (409).
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reasonCode]
+              properties:
+                reasonCode: { type: string, description: From /admin/reason-codes }
+                note: { type: string, maxLength: 1000, description: Required when reasonCode is other; shown to the lister on rejection }
+      responses:
+        '200': { description: '{ id, status }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/listings/{id}/reject:
+    post:
+      operationId: rejectListing
+      description: >
+        pending or queued → rejected (the lister sees the reason and can edit and resubmit); suspended → closed (removed for fraud). 422 without a reason code.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reasonCode]
+              properties:
+                reasonCode: { type: string, description: From /admin/reason-codes }
+                note: { type: string, maxLength: 1000, description: Required when reasonCode is other; shown to the lister on rejection }
+      responses:
+        '200': { description: '{ id, status }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: mk_at
+      description: >-
+        15-minute access token from phone sign-in (httpOnly cookie). Non-GET requests also need
+        the X-CSRF-Token header matching the mk_csrf cookie, and an Origin of the web app.
+    devUser:
+      type: apiKey
+      in: header
+      name: X-Dev-User-Id
+      description: Development and API-testing only (NODE_ENV=development and AUTH_DEV_USER_HEADER=true). Browsers use the session cookie.
   headers:
     RequestId:
       description: Server-generated request identifier for support and log correlation.
@@ -114,11 +1133,169 @@ components:
   schemas:
     Problem:
       type: object
-      required: [type, title, status, detail, requestId]
+      required: [type, title, status, code, detail, requestId]
       properties:
         type: { type: string, format: uri }
         title: { type: string }
         status: { type: integer }
+        code:
+          type: string
+          description: Stable code, e.g. validation_failed, unauthenticated, not_found, conflict, invalid_transition, category.disabled, photos.min
         detail: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code, message]
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
         requestId: { type: string, format: uuid }
-        errors: {}
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        phone: { type: string, description: Masked, e.g. +231 ••• ••3 456 }
+        displayName: { type: string, nullable: true }
+        whatsappPhone: { type: string, nullable: true }
+        roles: { type: array, items: { type: string } }
+        needsProfile: { type: boolean }
+        status: { type: string }
+    Place:
+      type: object
+      required: [id, name, aliases, lat, lng]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        aliases: { type: array, items: { type: string }, description: Local spellings }
+        lat: { type: number, nullable: true }
+        lng: { type: number, nullable: true }
+    PlaceRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    PlaceCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        aliases: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }
+        lat: { type: number, nullable: true, description: Send with lng; must be inside the county }
+        lng: { type: number, nullable: true }
+    PlacePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100, description: Not allowed for counties }
+        aliases: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }
+        lat: { type: number, nullable: true }
+        lng: { type: number, nullable: true }
+    ListingSummary:
+      type: object
+      description: A listing as a saved-room or contact-history card. available is false once it leaves search; rented when closed.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        priceAmountMinor: { type: string }
+        currency: { type: string, enum: [USD, LRD] }
+        pricePeriod: { type: string }
+        status: { type: string }
+        verificationLevel: { type: string }
+        lastConfirmedAt: { type: string, format: date-time, nullable: true }
+        community: { $ref: '#/components/schemas/PlaceRef' }
+        district: { $ref: '#/components/schemas/PlaceRef' }
+        county: { $ref: '#/components/schemas/PlaceRef' }
+        available: { type: boolean }
+        rented: { type: boolean }
+    OwnerListing:
+      type: object
+      description: A listing as its owner sees it (exact pin, every status). version is the If-Match value.
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        statusLabel: { type: string, example: In line for review }
+        title: { type: string }
+        description: { type: string }
+        category:
+          type: object
+          properties:
+            key: { type: string }
+            label: { type: string }
+            fields: { type: array, items: { $ref: '#/components/schemas/CategoryField' } }
+        county: { $ref: '#/components/schemas/PlaceRef' }
+        district: { $ref: '#/components/schemas/PlaceRef' }
+        community: { $ref: '#/components/schemas/PlaceRef' }
+        lat: { type: number }
+        lng: { type: number }
+        priceAmountMinor: { type: string }
+        currency: { type: string, enum: [USD, LRD] }
+        pricePeriod: { type: string, enum: [per_month, per_year, per_night, one_time] }
+        details: { type: object, additionalProperties: true }
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [photo, video] }
+              url: { type: string }
+              thumbUrl: { type: string }
+              sortOrder: { type: integer }
+        version: { type: integer }
+        verificationLevel: { type: string }
+        rejection:
+          nullable: true
+          type: object
+          properties:
+            reasonCode: { type: string }
+            note: { type: string }
+            at: { type: string, format: date-time }
+    CategoryField:
+      type: object
+      description: REQ-CAT-001 field rule stored in Category.fields.
+      properties:
+        key: { type: string, example: bathroomType }
+        label: { type: string }
+        type: { type: string, enum: [select, boolean, integer, text] }
+        required: { type: boolean }
+        filterable: { type: boolean }
+        options: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
+        min: { type: integer }
+        max: { type: integer }
+        maxLength: { type: integer }
+    UpdateListing:
+      type: object
+      description: Any subset of CreateListing's properties; districtId and communityId may be null. Unknown fields → 422.
+    CreateListing:
+      type: object
+      additionalProperties: false
+      required: [categoryKey, countyId, lat, lng, title, description, priceAmountMinor, currency, pricePeriod]
+      description: >-
+        districtId is required unless communityId is given (it implies the district). communityId is
+        required when the district has communities in the gazetteer. A pin outside the county returns
+        422 location.pin_outside_county; other location codes are location.unknown_county,
+        location.unknown_district, location.unknown_community, location.mismatch,
+        location.district_required and location.community_required.
+      properties:
+        categoryKey: { type: string, maxLength: 50 }
+        countyId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        communityId: { type: string, format: uuid }
+        lat: { type: number, minimum: -90, maximum: 90, description: Map pin latitude (WGS84) }
+        lng: { type: number, minimum: -180, maximum: 180, description: Map pin longitude (WGS84) }
+        title: { type: string, minLength: 10, maxLength: 80 }
+        description: { type: string, minLength: 30, maxLength: 2000 }
+        priceAmountMinor: { type: integer, minimum: 1, description: 'Minor units: 2500 = $25.00' }
+        currency: { type: string, enum: [USD, LRD] }
+        pricePeriod: { type: string, enum: [per_month, per_year, per_night, one_time] }
+        details:
+          type: object
+          description: >
+            REQ-CAT-001 category fields, checked against the category's field list (GET /categories).
+            Rooms: bathroomType (required), kitchen, waterSource (required), power (required),
+            hasFence, furnished, advanceMonths. Apartment/house: bedrooms (required), bathrooms and the
+            room fields. Restaurant/cook shop: openingHours (required), dishes. Unknown keys → 422.
+          additionalProperties: { oneOf: [{ type: string }, { type: number }, { type: boolean }] }

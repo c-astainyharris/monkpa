@@ -64,6 +64,10 @@ enum ReportReason {
   inappropriate
   other
 }
+enum CasePriority {
+  normal
+  high
+}
 enum CaseStatus {
   open
   claimed
@@ -82,6 +86,39 @@ model User {
  favorites Favorite[]
  reports Report[]
  listingStatusChanges ListingStatusHistory[]
+ sessions Session[]
+}
+// REQ-AUTH-001. A sign-in code. Only hashes are stored: phoneHash = HMAC(phone),
+// codeHash = HMAC(challenge id + code). Five wrong attempts lock the number for 15 minutes.
+model OtpChallenge {
+ id String @id @default(uuid()) @db.Char(36)
+ phoneHash String @db.Char(64)
+ codeHash String @db.Char(64)
+ channel String @db.VarChar(10)
+ attempts Int @default(0) @db.TinyInt
+ expiresAt DateTime
+ usedAt DateTime?
+ lockedUntil DateTime?
+ ip String @db.VarChar(45)
+ createdAt DateTime @default(now())
+ @@index([phoneHash, createdAt])
+ @@index([ip, createdAt])
+}
+// One row per refresh token. Rotation revokes the old row and adds a new one in the same
+// family; presenting a revoked token again revokes the whole family (stolen-token reuse).
+model Session {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String @db.Char(36)
+ familyId String @db.Char(36)
+ refreshHash String @unique @db.Char(64)
+ expiresAt DateTime
+ revokedAt DateTime?
+ revokedReason String? @db.VarChar(20)
+ deviceLabel String? @db.VarChar(120)
+ createdAt DateTime @default(now())
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ @@index([userId])
+ @@index([familyId])
 }
 model Profile {
  userId String @id @db.Char(36)
@@ -102,23 +139,37 @@ model UserRole {
  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
  @@id([userId, roleId])
 }
+// Gazetteer (REQ-LOC-001). IDs are UUIDs as in the spec. `aliases` is a JSON array of
+// local spellings ("Redlight", "Red-Light"). lat/lng are WGS84 degrees. Only the super
+// admin edits these rows, and every edit writes an AuditLog row.
 model County {
- id Int @id @default(autoincrement())
+ id String @id @default(uuid()) @db.Char(36)
  name String @unique @db.VarChar(80)
+ aliases Json
+ lat Decimal? @db.Decimal(9, 6)
+ lng Decimal? @db.Decimal(9, 6)
  districts District[]
+ listings Listing[]
 }
 model District {
- id Int @id @default(autoincrement())
+ id String @id @default(uuid()) @db.Char(36)
+ countyId String @db.Char(36)
  name String @db.VarChar(100)
- countyId Int
+ aliases Json
+ lat Decimal? @db.Decimal(9, 6)
+ lng Decimal? @db.Decimal(9, 6)
  county County @relation(fields: [countyId], references: [id])
  communities Community[]
+ listings Listing[]
  @@unique([countyId, name])
 }
 model Community {
- id Int @id @default(autoincrement())
+ id String @id @default(uuid()) @db.Char(36)
+ districtId String @db.Char(36)
  name String @db.VarChar(100)
- districtId Int
+ aliases Json
+ lat Decimal? @db.Decimal(9, 6)
+ lng Decimal? @db.Decimal(9, 6)
  district District @relation(fields: [districtId], references: [id])
  listings Listing[]
  @@unique([districtId, name])
@@ -128,17 +179,29 @@ model Category {
  key String @unique @db.VarChar(50)
  label String @db.VarChar(80)
  enabled Boolean @default(true)
+ confirmDays Int @default(14)
+ hideDays Int @default(21)
+ expireDays Int @default(45)
+ // REQ-CAT-001: group for the home tiles, display order, and the field list
+ // ([{ key, label, type, required, filterable, options }]).
+ groupKey String @default("other") @db.VarChar(30)
+ sortOrder Int @default(0)
+ fields Json?
  listings Listing[]
 }
 model Listing {
  id String @id @default(uuid()) @db.Char(36)
  ownerId String @db.Char(36)
  categoryId Int
- communityId Int?
+ countyId String @db.Char(36)
+ districtId String? @db.Char(36)
+ communityId String? @db.Char(36)
+ // Map pin, required and checked to lie inside the county (location.pin_outside_county).
+ lat Decimal @db.Decimal(9, 6)
+ lng Decimal @db.Decimal(9, 6)
  title String @db.VarChar(140)
  description String? @db.VarChar(3000)
- priceAmount BigInt
- priceAmountMinor BigInt?
+ priceAmountMinor BigInt
  currency Currency
  pricePeriod PricePeriod
  status ListingStatus @default(draft)
@@ -153,21 +216,35 @@ model Listing {
  bedrooms Int?
  bathrooms Int?
  bathroomType String? @db.VarChar(40)
- hasWater Boolean?
- hasCurrent Boolean?
+ // Room details (spec "Room details"): kitchen private/shared/none; water pipe/well/pump/none;
+ // power lec/solar/generator/none; fence or gate; months of rent asked in advance.
+ kitchen String? @db.VarChar(20)
+ waterSource String? @db.VarChar(20)
+ power String? @db.VarChar(20)
+ hasFence Boolean?
  furnished Boolean?
+ advanceMonths Int?
+ // Set when the super admin approves; the first time the listing went public.
+ publishedAt DateTime?
+ // REQ-MED-001 / MOD-001 risk signals for the review queue, e.g. ["duplicate_image"].
+ riskFlags Json?
+ // rented, sold or withdrawn when the owner closes it.
+ closedReason String? @db.VarChar(20)
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  owner User @relation(fields: [ownerId], references: [id])
  category Category @relation(fields: [categoryId], references: [id])
+ county County @relation(fields: [countyId], references: [id])
+ district District? @relation(fields: [districtId], references: [id])
  community Community? @relation(fields: [communityId], references: [id])
  media ListingMedia[]
  favorites Favorite[]
  contacts ContactEvent[]
  reports Report[]
  statusHistory ListingStatusHistory[]
- @@index([status, categoryId, priceAmount])
  @@index([communityId, status])
+ @@index([countyId, status])
+ @@index([districtId, status])
  @@index([ownerId, status])
  @@index([status, categoryId, priceAmountMinor])
  @@index([deletedAt, status])
@@ -194,9 +271,16 @@ model ListingMedia {
  cloudinaryPublicId String @db.VarChar(200)
  secureUrl String? @db.VarChar(1000)
  sortOrder Int @default(0)
+ width Int?
+ height Int?
+ bytes Int?
+ format String? @db.VarChar(10)
+ // 64-bit perceptual hash (hex) to spot the same photo on another account.
+ phash String? @db.VarChar(32)
  createdAt DateTime @default(now())
  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
  @@index([listingId, sortOrder])
+ @@index([phash])
 }
 model Verification {
  id String @id @default(uuid()) @db.Char(36)
@@ -233,6 +317,9 @@ model Report {
  listingId String @db.Char(36)
  reason ReportReason
  note String? @db.VarChar(1000)
+ caseId String? @db.Char(36)
+ // "listingId:reporterId" while the report is open, NULL once resolved: one open report per user per listing.
+ openKey String? @unique @db.VarChar(80)
  createdAt DateTime @default(now())
  reporter User @relation(fields: [reporterId], references: [id])
  listing Listing @relation(fields: [listingId], references: [id])
@@ -242,9 +329,11 @@ model ModerationCase {
  id String @id @default(uuid()) @db.Char(36)
  listingId String @db.Char(36)
  status CaseStatus @default(open)
+ priority CasePriority @default(normal)
  claimedBy String? @db.Char(36)
+ claimedUntil DateTime?
  createdAt DateTime @default(now())
- @@index([status, createdAt])
+ @@index([status, priority, createdAt])
 }
 model SystemSetting {
  key String @id @db.VarChar(80)
@@ -261,7 +350,10 @@ model AuditLog {
  entityId String? @db.Char(36)
  before Json?
  after Json?
+ // Reason code and note for staff decisions (REQ-MOD-001: actor, before, after and reason).
+ reason String? @db.VarChar(60)
+ note String? @db.VarChar(1000)
  requestId String @db.Char(36)
  @@index([entityType, entityId])
  @@index([actorId, occurredAt])
-}
+}
