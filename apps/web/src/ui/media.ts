@@ -1,4 +1,5 @@
 import type { PreparedMedia } from '../api';
+import { aiMarkMessage, findAiMarks } from './aiMarks';
 
 /** REQ-MED-001: photos are shrunk on the phone to 1,600 px before upload. */
 export const MAX_EDGE = 1600;
@@ -40,6 +41,9 @@ export async function preparePhoto(file: File): Promise<PreparedMedia> {
   const type = file.type.toLowerCase();
   if (type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) throw new MediaProblem('SVG images are not accepted. Use a photo.');
   if (type && !PHOTO_TYPES.includes(type)) throw new MediaProblem('Use a JPEG, PNG, WebP or HEIC photo.');
+  // AI labels are read from the original file: shrinking the photo below removes its metadata.
+  const mark = findAiMarks(new Uint8Array(await file.arrayBuffer()));
+  if (mark) throw new MediaProblem(aiMarkMessage(mark));
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);

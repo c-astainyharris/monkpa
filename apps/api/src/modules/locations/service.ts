@@ -1,3 +1,4 @@
+import { getStringSetting } from '../../settings.js';
 import type { PrismaClient } from '@prisma/client';
 import type { ProblemFieldError } from '../../middleware/problem.js';
 import { checkPinInCounty } from './geo.js';
@@ -41,6 +42,10 @@ export async function resolveListingLocation(
 ): Promise<{ ok: true; value: ResolvedLocation } | { ok: false; problem: LocationProblem }> {
   const county = await prisma.county.findUnique({ where: { id: input.countyId }, select: { id: true, name: true } });
   if (!county) return { ok: false, problem: problem('location.unknown_county', 'countyId', 'Choose a county from the list.') };
+  const pilot = await pilotCounty(prisma);
+  if (pilot && pilot.id !== county.id) {
+    return { ok: false, problem: problem('location.outside_pilot', 'countyId', `MonKpa is starting in ${pilot.name} County. Listings in other counties open later.`) };
+  }
 
   let districtId = input.districtId;
   let communityId: string | null = null;
@@ -125,4 +130,14 @@ export function publicPin(categoryKey: string | undefined, lat: unknown, lng: un
   if (!categoryKey || !APPROXIMATE_PIN_CATEGORIES.has(categoryKey)) return { lat: la, lng: ln, approximate: false };
   const snap = (v: number) => Number((Math.floor(v / PIN_GRID_DEGREES) * PIN_GRID_DEGREES + PIN_GRID_DEGREES / 2).toFixed(6));
   return { lat: snap(la), lng: snap(ln), approximate: true };
+}
+
+/**
+ * The launch pilot county (setting launch.pilot_county, "Montserrado" at launch), or null when
+ * every county is open.
+ */
+export async function pilotCounty(prisma: PrismaClient): Promise<{ id: string; name: string } | null> {
+  const name = (await getStringSetting(prisma, 'launch.pilot_county')).trim();
+  if (!name) return null;
+  return prisma.county.findUnique({ where: { name }, select: { id: true, name: true } });
 }

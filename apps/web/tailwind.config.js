@@ -148,6 +148,32 @@ export default {
         'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
         'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
       },
+      // Motion added for the responsive redesign: short, calm, and off for reduced motion.
+      keyframes: {
+        'fade-up': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'scale-in': { from: { opacity: '0', transform: 'scale(0.97)' }, to: { opacity: '1', transform: 'scale(1)' } },
+        'sheet-up': { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(0)' } },
+        'slide-in-right': { from: { transform: 'translateX(100%)' }, to: { transform: 'translateX(0)' } },
+        pop: { '0%': { transform: 'scale(1)' }, '40%': { transform: 'scale(1.25)' }, '100%': { transform: 'scale(1)' } },
+        shimmer: { from: { backgroundPosition: '-400px 0' }, to: { backgroundPosition: '400px 0' } },
+      },
+      animation: {
+        'fade-up': 'fade-up 240ms cubic-bezier(0.2, 0, 0, 1) backwards',
+        'fade-in': 'fade-in 200ms ease-out backwards',
+        'scale-in': 'scale-in 200ms cubic-bezier(0.2, 0, 0, 1) backwards',
+        'sheet-up': 'sheet-up 260ms cubic-bezier(0.2, 0, 0, 1) backwards',
+        'slide-in-right': 'slide-in-right 260ms cubic-bezier(0.2, 0, 0, 1) backwards',
+        pop: 'pop 320ms ease-out',
+        shimmer: 'shimmer 1.2s linear infinite',
+      },
+      boxShadow: {
+        card: '0 1px 2px rgba(1, 45, 29, 0.06), 0 4px 12px rgba(1, 45, 29, 0.06)',
+        lift: '0 2px 4px rgba(1, 45, 29, 0.08), 0 12px 28px rgba(1, 45, 29, 0.10)',
+      },
+      maxWidth: {
+        site: '1200px',
+      },
     },
   },
   plugins: [forms, containerQueries],

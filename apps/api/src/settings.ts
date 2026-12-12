@@ -27,6 +27,12 @@ export const SETTING_DEFAULTS = {
   'otp.lock_minutes': 15,
   // Not fixed by the spec ("per-IP limits"); guards against SMS pumping from one address.
   'otp.sends_per_ip_per_hour': 30,
+  // Launch pilot: listings are taken only in this county, and the site opens on it. An empty
+  // value opens every county.
+  'launch.pilot_county': 'Montserrado',
+  // Lister-added communities and feedback (anti-spam).
+  'community.adds_per_day': 5,
+  'feedback.per_ip_per_hour': 5,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -40,4 +46,9 @@ export async function getNumberSetting(prisma: PrismaClient, key: SettingKey): P
 export async function getBooleanSetting(prisma: PrismaClient, key: SettingKey): Promise<boolean> {
   const row = await prisma.systemSetting.findUnique({ where: { key } });
   return typeof row?.value === 'boolean' ? row.value : Boolean(SETTING_DEFAULTS[key]);
+}
+
+export async function getStringSetting(prisma: PrismaClient, key: SettingKey): Promise<string> {
+  const row = await prisma.systemSetting.findUnique({ where: { key } });
+  return typeof row?.value === 'string' ? row.value : String(SETTING_DEFAULTS[key]);
 }

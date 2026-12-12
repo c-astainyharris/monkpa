@@ -4,7 +4,7 @@ import { getContactHistory, getFavorites, type ContactHistoryItem, type ListingS
 import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
 import { ListingPhoto } from '../ui/ListingCard';
-import { BackHeader, Brand, BottomNav, Page, StatusCard } from '../ui/Shell';
+import { BackHeader, Brand, BottomNav, Page, SiteFooter, StatusCard, TopBar } from '../ui/Shell';
 import { badgeOf, confirmedLabel, priceLabel, whenLabel } from '../ui/format';
 import { useSaved, useToast } from '../ui/state';
 
@@ -15,7 +15,10 @@ export function SavedPage() {
   const { user, loading } = useAuth();
   const saved = useSaved();
   const toast = useToast();
-  const [items, setItems] = useState<Array<{ listingId: string; listing: ListingSummary }> | null>(null);
+  const [items, setItems] = useState<Array<{
+    listingId: string;
+    listing: ListingSummary;
+  }> | null>(null);
   const [error, setError] = useState(false);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
 
@@ -37,7 +40,10 @@ export function SavedPage() {
 
   return (
     <Page>
-      <header className="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div className="hidden md:block">
+        <TopBar />
+      </div>
+      <header className="md:hidden sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
         <Brand />
         <div className="flex items-center gap-gutter-sm">
           <Link
@@ -53,14 +59,18 @@ export function SavedPage() {
           </Link>
         </div>
       </header>
-      <main className="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md pb-gutter-md">
+      <main className="page-enter flex-1 w-full md:max-w-site md:mx-auto flex flex-col gap-gutter-md px-gutter-md md:px-gutter-lg pt-gutter-md md:pt-gutter-lg pb-gutter-md">
         <div className="flex items-baseline justify-between">
-          <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Saved rooms</h1>
+          <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Saved listings</h1>
           {items && <span className="font-label text-label-md text-light-on-surface-variant">{visible.length} saved</span>}
         </div>
 
         {items === null && <p className="font-body text-body-md text-light-on-surface-variant">Loading…</p>}
-        {error && <StatusCard icon="error" title="Saved rooms could not load">Check your connection and try again.</StatusCard>}
+        {error && (
+          <StatusCard icon="error" title="Saved rooms could not load">
+            Check your connection and try again.
+          </StatusCard>
+        )}
 
         {visible.length > 0 && (
           <section className="flex flex-col gap-gutter-md">
@@ -78,9 +88,7 @@ export function SavedPage() {
                           <span className="font-headline text-title-lg text-light-primary tabular-nums">{priceLabel(listing.priceAmountMinor, listing.currency, listing.pricePeriod)}</span>
                           {listing.available && badge && <span className={`px-gutter-xs py-0.5 rounded-sm ${badge.className} font-label text-label-sm`}>{badge.label}</span>}
                           {!listing.available && (
-                            <span className="px-gutter-xs py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">
-                              {listing.rented ? 'Rented' : 'Unavailable'}
-                            </span>
+                            <span className="px-gutter-xs py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">{listing.rented ? 'Rented' : 'Unavailable'}</span>
                           )}
                         </div>
                         <h2 className="font-title text-title-md text-light-on-surface truncate mt-0.5">{listing.title}</h2>
@@ -105,7 +113,11 @@ export function SavedPage() {
                         Open listing
                       </Link>
                     ) : (
-                      <button type="button" onClick={() => toast('This room is no longer listed.')} className="min-h-[36px] px-gutter-md rounded border border-light-outline text-light-on-surface-variant inline-flex items-center font-label text-label-md">
+                      <button
+                        type="button"
+                        onClick={() => toast('This room is no longer listed.')}
+                        className="min-h-[36px] px-gutter-md rounded border border-light-outline text-light-on-surface-variant inline-flex items-center font-label text-label-md"
+                      >
                         Not available
                       </button>
                     )}
@@ -129,6 +141,7 @@ export function SavedPage() {
           </section>
         )}
       </main>
+      <SiteFooter />
       <BottomNav />
     </Page>
   );
@@ -136,8 +149,16 @@ export function SavedPage() {
 
 const KIND: Record<ContactHistoryItem['kind'], { label: string; icon: 'call' | 'chat' | 'visibility'; color: string }> = {
   call_tap: { label: 'Phone call', icon: 'call', color: 'text-light-primary' },
-  whatsapp_tap: { label: 'WhatsApp', icon: 'chat', color: 'text-light-secondary' },
-  reveal: { label: 'Number viewed', icon: 'visibility', color: 'text-light-on-surface-variant' },
+  whatsapp_tap: {
+    label: 'WhatsApp',
+    icon: 'chat',
+    color: 'text-light-secondary',
+  },
+  reveal: {
+    label: 'Number viewed',
+    icon: 'visibility',
+    color: 'text-light-on-surface-variant',
+  },
 };
 
 /** Rooms the user revealed, called or messaged (contact_history mockup). */
@@ -162,15 +183,27 @@ export function ContactHistoryPage() {
 
   return (
     <Page>
-      <BackHeader title="Contact history" fallback="/saved" backLabel="Back to Saved Rooms" />
-      <main className="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md pb-gutter-md">
+      <BackHeader title="Contact history" fallback="/saved" backLabel="Back to saved listings" />
+      <main className="page-enter flex-1 w-full md:max-w-3xl md:mx-auto flex flex-col gap-gutter-md px-gutter-md md:px-gutter-lg pt-gutter-md md:pt-gutter-lg pb-gutter-md">
         <p className="font-body text-body-sm text-light-on-surface-variant">
           Properties you recently called or messaged on WhatsApp. If a room was already rented, open it and tap “Report this listing”.
         </p>
         {items === null && <p className="font-body text-body-md text-light-on-surface-variant">Loading…</p>}
-        {error && <StatusCard icon="error" title="Contact history could not load">Check your connection and try again.</StatusCard>}
+        {error && (
+          <StatusCard icon="error" title="Contact history could not load">
+            Check your connection and try again.
+          </StatusCard>
+        )}
         {items && !error && items.length === 0 && (
-          <StatusCard icon="history" title="No contacts yet" action={<Link to="/search" className="font-label text-label-md text-light-primary">Find a room</Link>}>
+          <StatusCard
+            icon="history"
+            title="No contacts yet"
+            action={
+              <Link to="/search" className="font-label text-label-md text-light-primary">
+                Find a room
+              </Link>
+            }
+          >
             When you call or WhatsApp an owner, the room shows here.
           </StatusCard>
         )}
@@ -221,6 +254,7 @@ export function ContactHistoryPage() {
           );
         })}
       </main>
+      <SiteFooter />
       <BottomNav />
     </Page>
   );

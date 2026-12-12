@@ -4,7 +4,7 @@ import { ApiError, closeListing, confirmAvailability, deleteListing, getMyListin
 import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
 import { ListingPhoto } from '../ui/ListingCard';
-import { BottomNav, Page, StatusCard } from '../ui/Shell';
+import { BottomNav, Page, Sheet, SiteFooter, StatusCard, TopBar } from '../ui/Shell';
 import { confirmedLabel, priceLabel, shortDate } from '../ui/format';
 import { useToast } from '../ui/state';
 
@@ -13,7 +13,7 @@ const TABS: Array<[string, string[]]> = [
   ['All', []],
   ['Active', ['active']],
   ['Pending', ['pending', 'queued']],
-  ['Needs Confirmation', ['needs_confirmation', 'hidden']],
+  ['Not confirmed', ['needs_confirmation', 'hidden']],
   ['Rejected', ['rejected']],
   ['Rented/Sold', ['closed']],
   ['Draft', ['draft']],
@@ -29,6 +29,7 @@ function badgeClass(status: string) {
 
 const REJECT_TEXT: Record<string, string> = {
   photos_unclear: 'Photos are unclear',
+  ai_generated_photos: 'Photos are AI-generated. Use real photos of the place',
   wrong_category: 'Wrong category',
   incomplete_details: 'Details missing or wrong',
   contact_in_text: 'Phone number or link in photos or text',
@@ -54,8 +55,9 @@ function subline(listing: OwnerListing): string {
     case 'suspended':
       return 'On hold while MonKpa checks a report';
     case 'needs_confirmation':
-    case 'hidden':
       return `${confirmedLabel(listing.lastConfirmedAt)} · confirm it is still free`;
+    case 'hidden':
+      return 'Hidden from search · confirm it is still free';
     default:
       return confirmedLabel(listing.lastConfirmedAt);
   }
@@ -98,9 +100,17 @@ export function MyListingsPage() {
 
   return (
     <Page>
-      <header className="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div className="hidden md:block">
+        <TopBar />
+      </div>
+      <header className="md:hidden sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-gutter-sm">
-          <button type="button" onClick={() => navigate('/account')} className="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Back to Account">
+          <button
+            type="button"
+            onClick={() => navigate('/account')}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low"
+            aria-label="Back to Account"
+          >
             <Icon name="arrow_back" className="text-[22px]" />
           </button>
           <h1 className="font-headline text-headline-md text-light-on-surface">My listings</h1>
@@ -110,7 +120,21 @@ export function MyListingsPage() {
           <span>Post</span>
         </Link>
       </header>
-      <div className="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center gap-gutter-xs overflow-x-auto" role="tablist" aria-label="Listing status tabs">
+      <div className="hidden md:flex w-full md:max-w-site md:mx-auto px-gutter-lg pt-gutter-lg items-center justify-between gap-gutter-md">
+        <h1 className="font-headline text-headline-lg text-light-on-surface">My listings</h1>
+        <Link
+          to="/create-listing"
+          className="press inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container hover:shadow-card transition"
+        >
+          <Icon name="add" className="text-[18px]" />
+          <span>Post a listing</span>
+        </Link>
+      </div>
+      <div
+        className="bg-light-surface-container-lowest md:bg-transparent border-b border-light-outline-variant md:border-0 w-full md:max-w-site md:mx-auto px-gutter-md md:px-gutter-lg py-gutter-sm flex items-center gap-gutter-xs overflow-x-auto no-scrollbar"
+        role="tablist"
+        aria-label="Listing status tabs"
+      >
         {TABS.map(([name]) => (
           <button
             key={name}
@@ -118,22 +142,29 @@ export function MyListingsPage() {
             role="tab"
             aria-selected={tab === name}
             onClick={() => setTab(name)}
-            className={`min-h-[36px] px-gutter-sm rounded font-label text-label-md shrink-0 ${tab === name ? 'bg-light-primary text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant'}`}
+            className={`press min-h-[36px] px-gutter-sm md:px-gutter-md rounded-full font-label text-label-md shrink-0 transition-colors duration-150 ${tab === name ? 'bg-light-primary text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary'}`}
           >
             {name}
           </button>
         ))}
       </div>
-      <main className="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md pb-gutter-md">
-        {items === null && <p className="font-body text-body-md text-light-on-surface-variant">Loading…</p>}
-        {error && <StatusCard icon="error" title="Your listings could not load">Check your connection and try again.</StatusCard>}
+      <main
+        key={tab}
+        className="page-enter flex-1 w-full md:max-w-site md:mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 content-start gap-gutter-md px-gutter-md md:px-gutter-lg pt-gutter-md pb-gutter-md"
+      >
+        {items === null && [0, 1, 2].map((key) => <span key={key} className="skeleton h-44 rounded-md" aria-hidden="true" />)}
+        {error && (
+          <StatusCard icon="error" title="Your listings could not load">
+            Check your connection and try again.
+          </StatusCard>
+        )}
         {items && !error && items.length === 0 && (
           <StatusCard
             icon="add_circle"
             title="You have not posted yet"
             action={
               <Link to="/create-listing" className="min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary inline-flex items-center font-label text-label-lg">
-                Post a room
+                Post a listing
               </Link>
             }
           >
@@ -141,8 +172,8 @@ export function MyListingsPage() {
           </StatusCard>
         )}
         {items && items.length > 0 && visible.length === 0 && (
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center">
-            <p className="font-body text-body-md text-light-on-surface-variant">No listings in “{tab}”.</p>
+          <div className="col-span-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center animate-fade-in">
+            <p className="font-body text-body-md text-light-on-surface-variant">No listings under “{tab}”.</p>
           </div>
         )}
         {visible.map((listing) => {
@@ -151,7 +182,7 @@ export function MyListingsPage() {
           const editable = ['draft', 'rejected', 'queued', 'pending', 'active', 'needs_confirmation', 'hidden'].includes(listing.status);
           const where = [listing.community?.name, listing.district?.name].filter(Boolean).join(', ') || listing.county.name;
           return (
-            <article key={listing.id} className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+            <article key={listing.id} className="card-hover animate-fade-up bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
               <div className="flex gap-gutter-sm p-gutter-sm">
                 <div className="w-24 h-24 rounded overflow-hidden shrink-0 bg-light-surface-container-high">
                   <ListingPhoto url={cover?.thumbUrl ?? undefined} alt={listing.title} compact />
@@ -186,14 +217,20 @@ export function MyListingsPage() {
               )}
               <div className="px-gutter-sm py-gutter-xs border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-xs">
                 {editable ? (
-                  <Link to={`/my-listings/${listing.id}/edit`} className="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest inline-flex items-center font-label text-label-md text-light-on-surface">
+                  <Link
+                    to={`/my-listings/${listing.id}/edit`}
+                    className="press min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest inline-flex items-center font-label text-label-md text-light-on-surface"
+                  >
                     {listing.status === 'draft' ? 'Continue' : 'Edit'}
                   </Link>
                 ) : (
                   <span />
                 )}
                 {live ? (
-                  <Link to={`/listing/${listing.id}`} className="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest inline-flex items-center font-label text-label-md text-light-primary">
+                  <Link
+                    to={`/listing/${listing.id}`}
+                    className="press min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest inline-flex items-center font-label text-label-md text-light-primary"
+                  >
                     View
                   </Link>
                 ) : (
@@ -210,14 +247,18 @@ export function MyListingsPage() {
                         toast('Listing deleted');
                       })
                     }
-                    className="min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md text-light-error"
+                    className="press min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border hover:border-light-error border-light-outline-variant font-label text-label-md text-light-error"
                   >
                     Delete
                   </button>
                 ) : listing.status === 'suspended' ? (
                   <span className="font-body text-body-sm text-light-on-surface-variant">On hold</span>
                 ) : (
-                  <button type="button" onClick={() => setClosing(listing)} className="min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md text-light-error">
+                  <button
+                    type="button"
+                    onClick={() => setClosing(listing)}
+                    className="press min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border hover:border-light-error border-light-outline-variant font-label text-label-md text-light-error"
+                  >
                     Close listing
                   </button>
                 )}
@@ -226,38 +267,36 @@ export function MyListingsPage() {
           );
         })}
       </main>
+      <SiteFooter />
       {closing && (
-        <div className="fixed inset-0 z-50 bg-light-scrim/50 flex items-end sm:items-center justify-center p-gutter-md" onClick={() => setClosing(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Close listing" onClick={(e) => e.stopPropagation()} className="w-full max-w-[390px] bg-light-surface-container-lowest rounded-lg p-gutter-lg flex flex-col gap-gutter-sm border border-light-outline-variant">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Close this listing?</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">It leaves search straight away. It stays in your history.</p>
-            {(
-              [
-                ['rented', 'It is rented'],
-                ['sold', 'It is sold'],
-                ['withdrawn', 'I am taking it down'],
-              ] as const
-            ).map(([reason, label]) => (
-              <button
-                key={reason}
-                type="button"
-                onClick={() =>
-                  void act(async () => {
-                    replace((await closeListing(closing.id, reason)).item);
-                    setClosing(null);
-                    toast('Listing closed');
-                  })
-                }
-                className="min-h-[44px] rounded border border-light-outline text-light-on-surface font-label text-label-lg"
-              >
-                {label}
-              </button>
-            ))}
-            <button type="button" onClick={() => setClosing(null)} className="min-h-[40px] font-label text-label-md text-light-primary">
-              Keep it open
+        <Sheet title="Close this listing?" onClose={() => setClosing(null)}>
+          <p className="font-body text-body-sm text-light-on-surface-variant">It leaves search straight away and stays in your history.</p>
+          {(
+            [
+              ['rented', closing.category.key === 'whole_house' || closing.category.key === 'apartment' || closing.category.key === 'empty_single_room' ? 'It is rented' : 'It is taken'],
+              ['sold', 'It is sold'],
+              ['withdrawn', 'I am taking it down'],
+            ] as const
+          ).map(([reason, label]) => (
+            <button
+              key={reason}
+              type="button"
+              onClick={() =>
+                void act(async () => {
+                  replace((await closeListing(closing.id, reason)).item);
+                  setClosing(null);
+                  toast('Listing closed');
+                })
+              }
+              className="press min-h-[44px] rounded border border-light-outline text-light-on-surface font-label text-label-lg hover:border-light-primary hover:bg-light-primary/5 transition-colors"
+            >
+              {label}
             </button>
-          </div>
-        </div>
+          ))}
+          <button type="button" onClick={() => setClosing(null)} className="press min-h-[40px] font-label text-label-md text-light-primary hover:underline">
+            Keep it open
+          </button>
+        </Sheet>
       )}
       <BottomNav />
     </Page>

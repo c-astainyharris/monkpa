@@ -16,6 +16,7 @@ import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
 import { priceLabel, shortDate, whenLabel } from '../ui/format';
 import { useToast } from '../ui/state';
+import { AddedCommunitiesSection, FeedbackSection } from './AdminExtras';
 
 const STAFF = ['super_admin', 'admin', 'moderator'];
 type QueueName = 'pending' | 'queued' | 'suspended';
@@ -250,6 +251,11 @@ export function AdminPage() {
               </table>
             </div>
           </section>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
+            <FeedbackSection />
+            <AddedCommunitiesSection />
+          </div>
         </main>
       </div>
 

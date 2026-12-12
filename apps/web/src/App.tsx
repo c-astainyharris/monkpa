@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth';
 import { SignIn } from './SignIn';
@@ -13,8 +13,18 @@ import { AppState } from './ui/state';
 
 // Lister and staff screens load only when opened, keeping the seeker's first download small
 // (spec: JavaScript under 120 KB compressed).
-const CreateListing = lazy(() => import('./pages/CreateListing').then((module) => ({ default: module.CreateListing })));
-const MyListingsPage = lazy(() => import('./pages/MyListings').then((module) => ({ default: module.MyListingsPage })));
+const CreateListing = lazy(() =>
+  import('./pages/CreateListing').then((module) => ({
+    default: module.CreateListing,
+  })),
+);
+const MyListingsPage = lazy(() =>
+  import('./pages/MyListings').then((module) => ({
+    default: module.MyListingsPage,
+  })),
+);
+const FeedbackPage = lazy(() => import('./pages/Feedback').then((module) => ({ default: module.FeedbackPage })));
+const ConfirmPage = lazy(() => import('./pages/Confirm').then((module) => ({ default: module.ConfirmPage })));
 const AdminPage = lazy(() => import('./pages/Admin').then((module) => ({ default: module.AdminPage })));
 
 /** New screens open at the top, as separate pages do in the mockups. */
@@ -26,30 +36,52 @@ function ScrollToTop() {
   return null;
 }
 
+/** A short fade when moving to another page (opacity only, so fixed bars stay in place). */
+function PageFade({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="animate-fade-in">
+      {children}
+    </div>
+  );
+}
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
+      <span className="w-8 h-8 rounded-full border-2 border-light-outline-variant border-t-light-primary animate-spin" />
+    </div>
+  );
+}
+
 /** Screens follow the Stitch mobile mockups (docs/implementation/UI-SPEC-ALIGNMENT.md). */
 export default function App() {
   return (
     <AuthProvider>
       <AppState>
         <ScrollToTop />
-        <Suspense fallback={<p className="p-gutter-md font-body text-body-md text-light-on-surface-variant">Loading…</p>}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/location" element={<SelectLocation />} />
-          <Route path="/listing/:id" element={<ListingDetails />} />
-          <Route path="/sign-in" element={<SignIn />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="/saved" element={<SavedPage />} />
-          <Route path="/contacts" element={<ContactHistoryPage />} />
-          <Route path="/safety" element={<SafetyPage />} />
-          <Route path="/verification" element={<VerificationInfoPage />} />
-          <Route path="/create-listing" element={<CreateListing />} />
-          <Route path="/my-listings" element={<MyListingsPage />} />
-          <Route path="/my-listings/:id/edit" element={<CreateListing key="edit" />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <Suspense fallback={<PageLoading />}>
+          <PageFade>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/search" element={<SearchPage />} />
+              <Route path="/location" element={<SelectLocation />} />
+              <Route path="/listing/:id" element={<ListingDetails />} />
+              <Route path="/sign-in" element={<SignIn />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/saved" element={<SavedPage />} />
+              <Route path="/contacts" element={<ContactHistoryPage />} />
+              <Route path="/safety" element={<SafetyPage />} />
+              <Route path="/verification" element={<VerificationInfoPage />} />
+              <Route path="/create-listing" element={<CreateListing />} />
+              <Route path="/my-listings" element={<MyListingsPage />} />
+              <Route path="/my-listings/:id/edit" element={<CreateListing key="edit" />} />
+              <Route path="/admin" element={<AdminPage />} />
+            <Route path="/confirm/:token" element={<ConfirmPage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </PageFade>
         </Suspense>
       </AppState>
     </AuthProvider>

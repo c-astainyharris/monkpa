@@ -1,3 +1,4 @@
+import { aiMarkMessage, findAiMarks } from '../media/aiMarks.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +27,8 @@ import {
   thumbUrl,
   verifyUploadResult,
 } from '../media/media.js';
-import { COLUMN_FIELDS, fieldValue, missingRequired, parseFields, splitDetails } from './fields.js';
+import { COLUMN_FIELDS, fieldValue, missingRequired, parseFields, pricingFor, splitDetails } from './fields.js';
+import { markConfirmed } from '../availability/routes.js';
 import { CLOSE_REASONS, MATERIAL_FIELDS, etagFor, hasScamPhrase, ownerStatusLabel, parseIfMatch, stripContactDetails } from './rules.js';
 
 type Tx = Prisma.TransactionClient;
@@ -197,6 +199,8 @@ export function listingRoutes(prisma: PrismaClient) {
       }
       const split = splitDetails(parseFields(category.fields), body.details ?? {});
       if (split.errors.length) return sendProblem(res, 422, 'validation_failed', split.errors[0].message, { errors: split.errors });
+      const periodProblem = checkPeriod(category.groupKey, split.columns.dealType, body.pricePeriod);
+      if (periodProblem) return sendProblem(res, 422, 'price.period', periodProblem.message, { errors: [periodProblem] });
 
       const place = await resolveListingLocation(prisma, {
         countyId: body.countyId.toLowerCase(),
@@ -317,6 +321,12 @@ export function listingRoutes(prisma: PrismaClient) {
           lng: place.value.lng,
         });
       }
+
+      // The price period must suit the kind of listing (a sale is priced once, a hotel by the night).
+      const effectiveDeal = 'dealType' in data ? data.dealType : listing.dealType;
+      const effectivePeriod = (data.pricePeriod as string | undefined) ?? listing.pricePeriod;
+      const periodProblem = checkPeriod(category.groupKey, effectiveDeal, effectivePeriod);
+      if (periodProblem) return sendProblem(res, 422, 'price.period', periodProblem.message, { errors: [periodProblem] });
 
       // Only a real change to price or place counts as material.
       const before = listing as unknown as Record<string, unknown>;
@@ -505,6 +515,7 @@ export function listingRoutes(prisma: PrismaClient) {
       await prisma.$transaction(async (tx) => {
         await tx.listing.update({ where: { id: listing.id }, data: { status: ListingStatus.closed, closedReason: body.reason, version: { increment: 1 } } });
         await recordStatus(tx, { listingId: listing.id, fromStatus: listing.status, toStatus: ListingStatus.closed, actorId: userId, reasonCode: `closed.${body.reason}`, requestId });
+        await tx.availabilityRequest.updateMany({ where: { listingId: listing.id, answeredAt: null }, data: { answeredAt: new Date() } });
       });
       await sendOwned(res, listing.id);
     }),
@@ -539,21 +550,7 @@ export function listingRoutes(prisma: PrismaClient) {
       }
       const now = new Date();
       const requestId = requestIdOf(res);
-      await prisma.$transaction(async (tx) => {
-        await tx.listing.update({
-          where: { id: listing.id },
-          data: {
-            status: ListingStatus.active,
-            lastConfirmedAt: now,
-            confirmDueAt: new Date(now.getTime() + listing.category.confirmDays * DAY_MS),
-            expiresAt: new Date(now.getTime() + listing.category.expireDays * DAY_MS),
-            version: { increment: 1 },
-          },
-        });
-        if (listing.status !== ListingStatus.active) {
-          await recordStatus(tx, { listingId: listing.id, fromStatus: listing.status, toStatus: ListingStatus.active, actorId: userId, reasonCode: 'confirmed', requestId });
-        }
-      });
+      await prisma.$transaction((tx) => markConfirmed(tx, listing, { actorId: userId, reasonCode: 'confirmed', requestId }, now));
       await sendOwned(res, listing.id);
     }),
   );
@@ -686,6 +683,9 @@ export function listingRoutes(prisma: PrismaClient) {
       }
       const bytes = req.body.length;
       if (kind === 'photo' && bytes > PHOTO_MAX_BYTES) return sendProblem(res, 413, 'media.too_large', 'Photos must be 10 MB or smaller.');
+      // AI labels in the file (a photo the phone could not shrink, such as HEIC, still has them).
+      const mark = kind === 'photo' ? findAiMarks(new Uint8Array(req.body)) : null;
+      if (mark) return sendProblem(res, 422, 'media.ai_generated', aiMarkMessage(mark));
       const listing = await loadOwned(String(req.params.id), userId);
       if (!listing) return sendProblem(res, 404, 'not_found', 'Listing not found.');
       if (!mediaEditable(listing.status)) return sendProblem(res, 409, 'invalid_transition', 'Photos cannot be changed on this listing.');
@@ -769,4 +769,17 @@ export function listingRoutes(prisma: PrismaClient) {
 function cloudinaryPhash(value: string): string | null {
   const clean = value.replace(/^0x/i, '').toLowerCase();
   return isPhash(clean) ? clean : null;
+}
+
+const PERIOD_WORDS: Record<string, string> = { per_month: 'per month', per_year: 'per year', per_night: 'per night', one_time: 'once' };
+
+/** A price period that does not suit the listing type, as a field error (or null). */
+function checkPeriod(groupKey: string, deal: unknown, period: string) {
+  const pricing = pricingFor(groupKey, deal);
+  if (pricing.periods.includes(period as never)) return null;
+  return {
+    field: 'pricePeriod',
+    code: 'price.period',
+    message: `For this listing the price is ${pricing.periods.map((item) => PERIOD_WORDS[item]).join(' or ')}.`,
+  };
 }

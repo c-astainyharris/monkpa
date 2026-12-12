@@ -9,6 +9,7 @@ import { getBooleanSetting, getNumberSetting } from '../../settings.js';
 import { thumbUrl } from '../media/media.js';
 import { fieldValue, parseFields } from '../listings/fields.js';
 import { recordStatus } from '../listings/routes.js';
+import { confirmedDates, windowsFor } from '../availability/freshness.js';
 import { APPROVE_REASONS, REJECT_REASONS, currentBadge, riskScore, startOfUtcDay } from './rules.js';
 
 const DAY_MS = 86_400_000;
@@ -280,9 +281,7 @@ export function moderationRoutes(prisma: PrismaClient) {
       Object.assign(data, {
         status: toStatus,
         publishedAt: listing.publishedAt ?? now,
-        lastConfirmedAt: now,
-        confirmDueAt: new Date(now.getTime() + listing.category.confirmDays * DAY_MS),
-        expiresAt: new Date(now.getTime() + listing.category.expireDays * DAY_MS),
+        ...confirmedDates(windowsFor(listing.category, listing.dealType), now),
         // A badge suspended by a material edit comes back if its check is still valid.
         verificationLevel: currentBadge(verifications, now),
       });

@@ -8,7 +8,7 @@ import { currentBadge, riskScore } from '../moderation/rules.js';
 const room = CATEGORY_FIELDS.empty_single_room.fields;
 
 test('REQ-CAT-001: a missing required field is named', () => {
-  const missing = missingRequired(room, { waterSource: 'well', power: 'lec' });
+  const missing = missingRequired(room, { waterSource: 'well', power: 'lec', attributes: { roomType: 'single_room' } });
   assert.deepEqual(missing.map((item) => item.field), ['bathroomType']);
 });
 

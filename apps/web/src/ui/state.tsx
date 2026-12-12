@@ -40,9 +40,13 @@ function ToastHost({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className={`${message ? '' : 'hidden'} fixed bottom-[84px] left-1/2 -translate-x-1/2 z-[60] max-w-[360px] w-[calc(100%-32px)] bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-gutter-sm rounded shadow-sm flex items-center justify-between gap-gutter-sm`}
+        className="fixed bottom-[84px] md:bottom-gutter-lg left-1/2 -translate-x-1/2 z-[60] max-w-[360px] w-[calc(100%-32px)] pointer-events-none"
       >
-        <span className="font-body text-body-sm">{message}</span>
+        {message && (
+          <span key={message} className="block animate-fade-up bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-gutter-sm rounded shadow-lift font-body text-body-sm">
+            {message}
+          </span>
+        )}
       </div>
     </ToastContext.Provider>
   );

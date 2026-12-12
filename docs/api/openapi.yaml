@@ -41,7 +41,149 @@ paths:
                 properties:
                   items:
                     type: array
-                    items: { type: object }
+                    items:
+                      type: object
+                      description: >-
+                        key, label, groupKey, sortOrder, fields (the form for this type: key, label, type select|boolean|integer|text,
+                        required, filterable, options, min, max, maxLength), pricing and salePricing.
+                      properties:
+                        key: { type: string }
+                        label: { type: string }
+                        groupKey: { type: string, enum: [room, housing, hospitality, food] }
+                        fields: { type: array, items: { type: object } }
+                        pricing:
+                          type: object
+                          description: Price label and allowed periods. Rooms and housing per_month or per_year; hotels per_night or per_month; food one_time.
+                          properties:
+                            label: { type: string, example: Rent }
+                            periods: { type: array, items: { type: string, enum: [per_month, per_year, per_night, one_time] } }
+                            default: { type: string }
+                        salePricing:
+                          type: object
+                          description: Used when dealType is sale (label "Sale price", one_time only).
+  /confirm/{token}:
+    parameters:
+      - { in: path, name: token, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22}$' } }
+    get:
+      operationId: getConfirmLink
+      summary: The listing an owner's confirm link is about (REQ-AVL-001). No sign-in.
+      responses:
+        '200': { description: Listing title, place, status and when the link expires }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { description: 'Link already used (confirm.used), expired (confirm.expired) or listing closed (confirm.closed)' }
+    post:
+      operationId: answerConfirmLink
+      summary: Answer once from the link. "available" re-confirms; the others close the listing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [answer]
+              properties:
+                answer: { type: string, enum: [available, rented, sold, withdrawn] }
+      responses:
+        '200': { description: Answer saved }
+        '410': { description: Link already used or expired }
+        '422': { $ref: '#/components/responses/Problem' }
+  /listings/{id}/availability-requests:
+    post:
+      operationId: requestAvailability
+      summary: Ask the owner whether the listing is still free. Signed-in, once per listing per 24 hours.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: Owner asked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { description: Your own listing (availability.own_listing) }
+        '429': { description: Already asked today; Retry-After header }
+  /admin/jobs/freshness:
+    post:
+      operationId: runFreshnessJob
+      summary: Run the hourly freshness job now (super admin).
+      responses:
+        '200': { description: 'Counts moved to needs_confirmation, hidden and expired, and links sent' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /config:
+    get:
+      operationId: getConfig
+      summary: Site settings for the web app. pilotCounty is the launch county (Montserrado) or null when all counties are open.
+      responses:
+        '200': { description: '{ pilotCounty: { id, name } | null }' }
+  /feedback:
+    post:
+      operationId: sendFeedback
+      summary: Feedback or a suggestion from a guest or a signed-in user. 5 an hour per address or user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, message]
+              properties:
+                kind: { type: string, enum: [idea, problem, praise, other] }
+                message: { type: string, minLength: 10, maxLength: 2000 }
+                page: { type: string, maxLength: 200, description: Path the person came from }
+                contact: { type: string, maxLength: 100, description: Optional phone or email from a guest }
+                website: { type: string, description: Hidden anti-bot field; must be empty }
+      responses:
+        '201': { description: Received }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { description: Too many messages this hour }
+  /admin/feedback:
+    get:
+      operationId: listFeedback
+      summary: Staff list feedback (newest first) with counts by status.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [new, read, done] } }
+        - { in: query, name: kind, schema: { type: string, enum: [idea, problem, praise, other] } }
+      responses:
+        '200': { description: Items and counts }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/feedback/{id}:
+    patch:
+      operationId: updateFeedback
+      summary: Staff mark feedback read or done.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status], properties: { status: { type: string, enum: [new, read, done] } } }
+      responses:
+        '200': { description: Updated }
+  /admin/locations/communities/added:
+    get:
+      operationId: listAddedCommunities
+      summary: Communities added by listers and not yet reviewed (super admin, admin), with similar names in the district.
+      responses:
+        '200': { description: Items }
+  /admin/locations/communities/{id}/review:
+    post:
+      operationId: reviewAddedCommunity
+      summary: Keep (optionally with a corrected name), merge into another community (listings move, the name becomes a spelling), or remove when unused.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [approve, merge, remove] }
+                name: { type: string }
+                intoId: { type: string, format: uuid }
+      responses:
+        '200': { description: Kept or merged }
+        '204': { description: Removed }
+        '409': { description: Listings use it; merge instead }
   /auth/otp/request:
     post:
       operationId: requestOtp
@@ -266,6 +408,25 @@ paths:
                             district: { $ref: '#/components/schemas/PlaceRef' }
                             county: { $ref: '#/components/schemas/PlaceRef' }
         '422': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: addCommunity
+      summary: A signed-in lister adds a community missing from a district (pilot county only, 5 a day). Returns the existing community (200, existing true) when the name or a known spelling is already there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [districtId, name]
+              properties:
+                districtId: { type: string, format: uuid }
+                name: { type: string, minLength: 2, maxLength: 80 }
+      responses:
+        '200': { description: Existing community }
+        '201': { description: Added, marked addedByLister until staff review }
+        '422': { description: 'Bad name, unknown district, or location.outside_pilot' }
+        '429': { description: Daily limit reached }
   /admin/locations/counties/{id}:
     patch:
       operationId: updateCounty
@@ -417,6 +578,10 @@ paths:
         - in: query
           name: verifiedOnly
           schema: { type: boolean }
+        - in: query
+          name: dealType
+          description: Apartments, houses, shops and offices for rent, lease or sale.
+          schema: { type: string, enum: [rent, lease, sale] }
         - in: query
           name: sort
           schema: { type: string, enum: [relevant, newest, price_asc, confirmed], default: relevant }
@@ -928,7 +1093,7 @@ paths:
     post:
       operationId: uploadMediaLocal
       description: >
-        Development only (MEDIA_MODE=local). The file is the body (image/jpeg, image/png, image/webp, image/heic; video/mp4, video/quicktime, video/webm). 413 over 10 MB for photos, 415 for other types (SVG refused). Optional headers X-Image-Hash (16-hex dHash), X-Image-Width, X-Image-Height.
+        Development only (MEDIA_MODE=local). The file is the body (image/jpeg, image/png, image/webp, image/heic; video/mp4, video/quicktime, video/webm). 413 over 10 MB for photos, 415 for other types (SVG refused), 422 media.ai_generated when the photo's metadata labels it as made or edited with AI (C2PA/IPTC source type, generator name, Stable Diffusion or ComfyUI settings). Optional headers X-Image-Hash (16-hex dHash), X-Image-Width, X-Image-Height.
       security: [{ session: [] }, { devUser: [] }]
       parameters:
         - in: path

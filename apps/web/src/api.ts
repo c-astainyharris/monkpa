@@ -3,6 +3,8 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 type ApiListing = {
   id: string;
   ownerId?: string;
+  dealType?: string | null;
+  attributes?: Record<string, DetailValue> | null;
   bathroomType?: string | null;
   kitchen?: string | null;
   waterSource?: string | null;
@@ -38,7 +40,7 @@ type ApiListing = {
   lat?: number | null;
   lng?: number | null;
   pinApproximate?: boolean;
-  media?: Array<{ secureUrl?: string | null; url?: string; kind?: string }>;
+  media?: Array<{ secureUrl?: string | null; thumbUrl?: string | null; url?: string; kind?: string }>;
 };
 
 export type ListingQuery = {
@@ -54,6 +56,7 @@ export type ListingQuery = {
   power?: string;
   hasFence?: string;
   kitchen?: string;
+  dealType?: string;
   furnished?: string;
   verifiedOnly?: string;
   communityId?: string;
@@ -69,12 +72,13 @@ function normalizeListing(raw: ApiListing) {
   return {
     ...raw,
     category: typeof raw.category === 'string' ? raw.category : raw.category?.label,
+    categoryKey: typeof raw.category === 'string' ? undefined : raw.category?.key,
     community: raw.community?.name ?? '',
     district: raw.district?.name ?? raw.community?.district?.name ?? '',
     county: raw.county?.name ?? raw.community?.district?.county?.name ?? '',
     media: (raw.media ?? [])
       .filter((item) => item.kind !== 'video')
-      .map((item) => ({ url: item.secureUrl || item.url || undefined })),
+      .map((item) => ({ url: item.secureUrl || item.url || undefined, thumbUrl: item.thumbUrl || item.secureUrl || item.url || undefined })),
   };
 }
 
@@ -254,7 +258,7 @@ export async function getListing(id: string) {
 export type Place = { id: string; name: string; aliases: string[]; lat: number | null; lng: number | null };
 export type County = Place & { districtCount: number };
 export type District = Place & { countyId: string; communityCount: number };
-export type Community = Place & { districtId: string; matchedAlias?: string };
+export type Community = Place & { districtId: string; matchedAlias?: string; addedByLister?: boolean };
 export type CommunityHit = Place & {
   matchedAlias?: string;
   district: { id: string; name: string };
@@ -287,6 +291,13 @@ export async function getCommunities(districtId: string) {
 }
 
 /** Find communities by name or local spelling ("Redlight" finds Red Light). */
+/** Site settings: the launch pilot county (null when every county is open). */
+export const getConfig = () => request<{ pilotCounty: { id: string; name: string } | null }>('/config');
+
+/** Add a community missing from a district. Returns the existing one when the name is already there. */
+export const addCommunity = (districtId: string, name: string) =>
+  request<{ item: Community; existing: boolean }>('/locations/communities', { method: 'POST', body: { districtId, name } });
+
 export async function searchCommunities(q: string, countyId?: string) {
   const query = new URLSearchParams({ q, limit: '8' });
   if (countyId) query.set('countyId', countyId);
@@ -340,7 +351,7 @@ export const getContactHistory = async () => (await request<{ items: ContactHist
 export type ReportReason = 'scam' | 'wrong_info' | 'already_rented' | 'duplicate' | 'inappropriate' | 'other';
 
 export const reportListing = (listingId: string, reason: ReportReason, note?: string) =>
-  request<{ report: { id: string }; listingHidden: boolean }>('/reports', {
+  request<{ report: { id: string }; listingHidden: boolean; ownerAsked?: boolean; markedUnconfirmed?: boolean }>('/reports', {
     method: 'POST',
     body: { listingId, reason, ...(note?.trim() ? { note: note.trim() } : {}) },
   });
@@ -365,7 +376,17 @@ export type CategoryField = {
   max?: number;
   maxLength?: number;
 };
-export type CategoryInfo = { id: number; key: string; label: string; groupKey: string; fields: CategoryField[] | null };
+export type Pricing = { label: string; periods: PricePeriod[]; default: PricePeriod };
+export type CategoryInfo = {
+  id: number;
+  key: string;
+  label: string;
+  groupKey: string;
+  fields: CategoryField[] | null;
+  /** How this type is priced; salePricing applies when dealType is "sale". */
+  pricing: Pricing;
+  salePricing: Pricing;
+};
 
 export const getCategories = async () => (await cached<{ items: CategoryInfo[] }>('/categories')).items;
 
@@ -436,6 +457,21 @@ export const closeListing = (id: string, reason: 'rented' | 'sold' | 'withdrawn'
   request<OwnedResponse>(`/listings/${encodeURIComponent(id)}/close`, { method: 'POST', body: { reason } });
 
 export const deleteListing = (id: string) => request<void>(`/listings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+// ---------- Availability (REQ-AVL-001) ----------
+
+/** Ask the owner whether a listing is still free (once a day per listing). */
+export const requestAvailability = (id: string) => request<{ requested: true }>(`/listings/${encodeURIComponent(id)}/availability-requests`, { method: 'POST' });
+
+export type ConfirmAnswer = 'available' | 'rented' | 'sold' | 'withdrawn';
+export type ConfirmLink = {
+  listing: { id: string; title: string; status: string; category: { key: string; label: string }; dealType: string | null; place: string; lastConfirmedAt: string | null };
+  expiresAt: string;
+};
+/** The owner's one-tap link from the SMS; no sign-in needed. */
+export const getConfirmLink = (token: string) => request<ConfirmLink>(`/confirm/${encodeURIComponent(token)}`);
+export const answerConfirmLink = (token: string, answer: ConfirmAnswer) =>
+  request<{ listing: { id: string; status: string }; answer: ConfirmAnswer }>(`/confirm/${encodeURIComponent(token)}`, { method: 'POST', body: { answer } });
 
 export const confirmAvailability = (id: string) => request<OwnedResponse>(`/listings/${encodeURIComponent(id)}/confirm-availability`, { method: 'POST' });
 
@@ -562,3 +598,41 @@ export const decideListing = (id: string, decision: 'approve' | 'reject', reason
     method: 'POST',
     body: { reasonCode, ...(note?.trim() ? { note: note.trim() } : {}) },
   });
+
+// ---------- Feedback ----------
+
+export type FeedbackKind = 'idea' | 'problem' | 'praise' | 'other';
+export const sendFeedback = (input: { kind: FeedbackKind; message: string; page?: string; contact?: string; website?: string }) =>
+  request<{ received: true }>('/feedback', { method: 'POST', body: input });
+
+export type FeedbackItem = {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  page: string | null;
+  contact: string | null;
+  status: 'new' | 'read' | 'done';
+  from: { name: string | null; phone: string } | null;
+  createdAt: string;
+  handledAt: string | null;
+};
+export const getAdminFeedback = (status = '') =>
+  request<{ items: FeedbackItem[]; counts: Record<'new' | 'read' | 'done', number> }>(`/admin/feedback${status ? `?status=${status}` : ''}`);
+export const setFeedbackStatus = (id: string, status: FeedbackItem['status']) =>
+  request<{ item: { id: string; status: string } }>(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } });
+
+// ---------- Communities added by listers (staff review) ----------
+
+export type AddedCommunity = {
+  id: string;
+  name: string;
+  district: { id: string; name: string };
+  county: { id: string; name: string };
+  addedBy: { name: string | null; phone: string } | null;
+  listings: number;
+  createdAt: string;
+  similar: Array<{ id: string; name: string }>;
+};
+export const getAddedCommunities = () => request<{ items: AddedCommunity[] }>('/admin/locations/communities/added');
+export const reviewCommunity = (id: string, body: { action: 'approve'; name?: string } | { action: 'merge'; intoId: string } | { action: 'remove' }) =>
+  request<unknown>(`/admin/locations/communities/${encodeURIComponent(id)}/review`, { method: 'POST', body });

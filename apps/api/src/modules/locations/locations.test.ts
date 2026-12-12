@@ -75,3 +75,14 @@ test('public pins: rooms snap to a ~220 m grid, hotels stay exact', () => {
   assert.deepEqual(publicPin('empty_single_room', 6.28531, -10.70581), room, 'same cell for nearby points');
   assert.deepEqual(publicPin('hotel', 6.2853, -10.7058), { lat: 6.2853, lng: -10.7058, approximate: false });
 });
+
+test('community names typed by listers are tidied or refused', async () => {
+  const { tidyName } = await import('./routes.js');
+  assert.equal(tidyName('  new   hope village. '), 'New Hope Village');
+  assert.equal(tidyName('RED LIGHT'), 'Red Light');
+  assert.equal(tidyName("Jartu's Town"), "Jartu's Town");
+  assert.equal(tidyName('call 0886 123 456'), null);
+  assert.equal(tidyName('www.example.com'), null);
+  assert.equal(tidyName('x'), null);
+  assert.equal(tidyName('<script>'), null);
+});

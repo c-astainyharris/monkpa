@@ -2,9 +2,11 @@ import { Router, type Response } from 'express';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { sendProblem } from '../../middleware/problem.js';
-import { actorOf, requireRole } from '../../middleware/auth.js';
+import { actorOf, requireRole, requireUser } from '../../middleware/auth.js';
+import { getNumberSetting } from '../../settings.js';
+import { pilotCounty } from './service.js';
 import { asyncRoute, num, text, uuidParam } from '../../lib/http.js';
-import { aliasList, cleanAliases, matchPlace } from './names.js';
+import { aliasList, cleanAliases, foldName, matchPlace } from './names.js';
 import { checkPinInCounty } from './geo.js';
 
 /**
@@ -38,6 +40,28 @@ const pairMessage = { message: 'Send lat and lng together.', path: ['lat'] };
 
 const aliasesField = z.array(z.string().trim().min(1).max(80)).max(20);
 const nameField = z.string().trim().min(2).max(100);
+
+const listerCommunity = z.object({ districtId: z.string().uuid(), name: z.string().min(2).max(80) }).strict();
+const reviewBody = z
+  .object({ action: z.enum(['approve', 'merge', 'remove']), name: z.string().min(2).max(80).optional(), intoId: z.string().uuid().optional() })
+  .strict()
+  .refine((value) => value.action !== 'merge' || Boolean(value.intoId), { message: 'Choose the community to merge into.', path: ['intoId'] });
+
+/**
+ * A community name as a lister typed it, tidied: spaces collapsed, all-capitals or all-lower
+ * text put in title case. Null when it looks like something other than a place name (a phone
+ * number, a link, or symbols).
+ */
+export function tidyName(raw: string): string | null {
+  let name = raw.normalize('NFC').trim().replace(/\s+/g, ' ').replace(/[.,;:!]+$/, '');
+  if (name.length < 2 || name.length > 60) return null;
+  if (/https?:|www\.|@/i.test(name) || /\d{5,}/.test(name.replace(/[\s-]/g, ''))) return null;
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} .,'’&()/#-]*$/u.test(name)) return null;
+  if (name === name.toLowerCase() || name === name.toUpperCase()) {
+    name = name.toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (_m, lead: string, letter: string) => lead + letter.toUpperCase());
+  }
+  return name;
+}
 
 const countyPatch = z.object({ aliases: aliasesField.optional(), ...latLng }).strict().refine(bothOrNeither, pairMessage);
 const districtCreate = z
@@ -96,11 +120,12 @@ export function locationRoutes(prisma: PrismaClient): Router {
       const q = text(req.query.q).slice(0, 80);
       const communities = await prisma.community.findMany({ where: { districtId }, orderBy: { name: 'asc' } });
       const items = communities
-        .map((c) => ({ ...placeOut(c), districtId: c.districtId, match: q ? matchPlace(q, c.name, aliasList(c.aliases)) : null }))
+        .map((c) => ({ ...placeOut(c), districtId: c.districtId, ...(c.source === 'lister' && !c.reviewedAt ? { addedByLister: true } : {}), match: q ? matchPlace(q, c.name, aliasList(c.aliases)) : null }))
         .filter((c) => !q || (c.match && c.match.score > 0))
         .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0) || a.name.localeCompare(b.name))
         .map(({ match, ...c }) => ({ ...c, ...(match?.via === 'alias' ? { matchedAlias: match.alias } : {}) }));
-      publicCache(res);
+      // Shorter than the other lists, so communities added by listers reach others quickly.
+      res.setHeader('Cache-Control', 'public, max-age=300');
       res.json({ items });
     }),
   );
@@ -134,6 +159,146 @@ export function locationRoutes(prisma: PrismaClient): Router {
         }));
       publicCache(res);
       res.json({ items });
+    }),
+  );
+
+  // Site settings the web app needs before anything else: the launch pilot county.
+  router.get(
+    '/config',
+    asyncRoute(async (_req, res) => {
+      const pilot = await pilotCounty(prisma);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json({ pilotCounty: pilot });
+    }),
+  );
+
+  // A lister adds their community when it is not in the list. It shows at once (marked as added
+  // by a lister) and waits for staff review; a name already in the district is returned instead.
+  router.post(
+    '/locations/communities',
+    requireUser(prisma),
+    asyncRoute(async (req, res) => {
+      const body = listerCommunity.parse(req.body);
+      const name = tidyName(body.name);
+      if (!name) {
+        return sendProblem(res, 422, 'validation_failed', 'Write the community name only, using letters.', {
+          errors: [{ field: 'name', code: 'location.bad_name', message: 'Write the community name only, using letters.' }],
+        });
+      }
+      const district = await prisma.district.findUnique({ where: { id: body.districtId.toLowerCase() }, include: { county: true } });
+      if (!district) return sendProblem(res, 422, 'location.unknown_district', 'Choose a district from the list.');
+      const pilot = await pilotCounty(prisma);
+      if (pilot && pilot.id !== district.countyId) {
+        return sendProblem(res, 422, 'location.outside_pilot', `MonKpa is starting in ${pilot.name} County. Listings in other counties open later.`);
+      }
+      const key = foldName(name);
+      const existing = (await prisma.community.findMany({ where: { districtId: district.id } })).find(
+        (c) => foldName(c.name) === key || aliasList(c.aliases).some((alias) => foldName(alias) === key),
+      );
+      if (existing) return res.json({ item: { ...placeOut(existing), districtId: existing.districtId }, existing: true });
+
+      const { userId } = actorOf(res.locals);
+      const [limit, today] = await Promise.all([
+        getNumberSetting(prisma, 'community.adds_per_day'),
+        prisma.community.count({ where: { addedById: userId, createdAt: { gt: new Date(Date.now() - 86_400_000) } } }),
+      ]);
+      if (today >= limit) return sendProblem(res, 429, 'rate_limited', 'You have added enough communities for today. Try again tomorrow.');
+
+      const created = await prisma.$transaction(async (tx) => {
+        const row = await tx.community.create({ data: { districtId: district.id, name, aliases: [], source: 'lister', addedById: userId } });
+        await audit(tx, res, 'location.community.add_by_lister', 'Community', row.id, null, { ...placeOut(row), district: district.name, county: district.county.name });
+        return row;
+      });
+      res.status(201).json({ item: { ...placeOut(created), districtId: created.districtId, addedByLister: true }, existing: false });
+    }),
+  );
+
+  // ---------- Staff: review communities added by listers ----------
+
+  const reviewers = requireRole(prisma, 'super_admin', 'admin');
+
+  router.get(
+    '/admin/locations/communities/added',
+    ...reviewers,
+    asyncRoute(async (_req, res) => {
+      const rows = await prisma.community.findMany({
+        where: { source: 'lister', reviewedAt: null },
+        orderBy: { createdAt: 'desc' },
+        include: { district: { include: { county: true } }, _count: { select: { listings: true } } },
+        take: 200,
+      });
+      const users = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.addedById).filter((id): id is string => Boolean(id)) } }, select: { id: true, phoneE164: true, profile: { select: { displayName: true } } } });
+      const byId = new Map(users.map((u) => [u.id, u]));
+      // Names already in the district that look alike, to help spot spelling variants.
+      const items = await Promise.all(
+        rows.map(async (row) => {
+          const others = await prisma.community.findMany({ where: { districtId: row.districtId, NOT: { id: row.id } }, select: { id: true, name: true, aliases: true } });
+          const key = foldName(row.name);
+          const similar = others
+            .filter((o) => {
+              const k = foldName(o.name);
+              return k.includes(key.slice(0, 4)) || key.includes(k.slice(0, 4));
+            })
+            .slice(0, 5)
+            .map((o) => ({ id: o.id, name: o.name }));
+          const user = row.addedById ? byId.get(row.addedById) : undefined;
+          return {
+            id: row.id,
+            name: row.name,
+            district: { id: row.district.id, name: row.district.name },
+            county: { id: row.district.county.id, name: row.district.county.name },
+            addedBy: user ? { name: user.profile?.displayName ?? null, phone: user.phoneE164 } : null,
+            listings: row._count.listings,
+            createdAt: row.createdAt.toISOString(),
+            similar,
+          };
+        }),
+      );
+      res.json({ items });
+    }),
+  );
+
+  router.post(
+    '/admin/locations/communities/:id/review',
+    ...reviewers,
+    asyncRoute(async (req, res) => {
+      const id = uuidParam(req.params.id);
+      if (!id) return sendProblem(res, 400, 'validation_failed', 'A valid community ID is required.');
+      const body = reviewBody.parse(req.body);
+      const row = await prisma.community.findUnique({ where: { id }, include: { _count: { select: { listings: true } } } });
+      if (!row || row.source !== 'lister') return sendProblem(res, 404, 'not_found', 'Community not found.');
+      if (body.action === 'approve') {
+        const name = body.name ? tidyName(body.name) : row.name;
+        if (!name) return sendProblem(res, 422, 'validation_failed', 'Write the community name only, using letters.');
+        const updated = await prisma.$transaction(async (tx) => {
+          const next = await tx.community.update({ where: { id }, data: { name, reviewedAt: new Date() } });
+          await audit(tx, res, 'location.community.approve', 'Community', id, placeOut(row), placeOut(next));
+          return next;
+        });
+        return res.json({ item: { ...placeOut(updated), districtId: updated.districtId } });
+      }
+      if (body.action === 'remove') {
+        if (row._count.listings > 0) return sendProblem(res, 409, 'location.in_use', 'Listings use this community. Merge it into another one instead.');
+        await prisma.$transaction(async (tx) => {
+          await tx.community.delete({ where: { id } });
+          await audit(tx, res, 'location.community.remove', 'Community', id, placeOut(row), { removed: true });
+        });
+        return res.status(204).end();
+      }
+      // Merge: listings move to the other community, and this name becomes one of its spellings.
+      const target = await prisma.community.findUnique({ where: { id: body.intoId!.toLowerCase() } });
+      if (!target || target.id === id) return sendProblem(res, 422, 'location.unknown_community', 'Choose the community to merge into.');
+      const targetDistrict = await prisma.district.findUnique({ where: { id: target.districtId }, select: { countyId: true } });
+      const sourceDistrict = await prisma.district.findUnique({ where: { id: row.districtId }, select: { countyId: true } });
+      if (targetDistrict?.countyId !== sourceDistrict?.countyId) return sendProblem(res, 422, 'location.mismatch', 'Merge only within the same county.');
+      const merged = await prisma.$transaction(async (tx) => {
+        await tx.listing.updateMany({ where: { communityId: id }, data: { communityId: target.id, districtId: target.districtId } });
+        const next = await tx.community.update({ where: { id: target.id }, data: { aliases: cleanAliases(target.name, [...aliasList(target.aliases), row.name]) } });
+        await tx.community.delete({ where: { id } });
+        await audit(tx, res, 'location.community.merge', 'Community', id, placeOut(row), { mergedInto: target.id });
+        return next;
+      });
+      res.json({ item: { ...placeOut(merged), districtId: merged.districtId } });
     }),
   );
 

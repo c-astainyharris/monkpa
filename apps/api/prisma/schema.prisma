@@ -170,9 +170,16 @@ model Community {
  aliases Json
  lat Decimal? @db.Decimal(9, 6)
  lng Decimal? @db.Decimal(9, 6)
+ // "gazetteer" (seeded or added by staff) or "lister" (typed in the listing form when the
+ // community was missing). Lister additions show at once and wait for staff review.
+ source String @default("gazetteer") @db.VarChar(20)
+ addedById String? @db.Char(36)
+ reviewedAt DateTime?
+ createdAt DateTime @default(now())
  district District @relation(fields: [districtId], references: [id])
  listings Listing[]
  @@unique([districtId, name])
+ @@index([source, reviewedAt])
 }
 model Category {
  id Int @id @default(autoincrement())
@@ -218,6 +225,8 @@ model Listing {
  bathroomType String? @db.VarChar(40)
  // Room details (spec "Room details"): kitchen private/shared/none; water pipe/well/pump/none;
  // power lec/solar/generator/none; fence or gate; months of rent asked in advance.
+ // rent, lease or sale (housing, shops, offices, land); sale listings are priced once.
+ dealType String? @db.VarChar(10)
  kitchen String? @db.VarChar(20)
  waterSource String? @db.VarChar(20)
  power String? @db.VarChar(20)
@@ -248,6 +257,7 @@ model Listing {
  @@index([ownerId, status])
  @@index([status, categoryId, priceAmountMinor])
  @@index([deletedAt, status])
+ @@index([dealType, status])
 }
 model ListingStatusHistory {
  id String @id @default(uuid()) @db.Char(36)
@@ -356,4 +366,41 @@ model AuditLog {
  requestId String @db.Char(36)
  @@index([entityType, entityId])
  @@index([actorId, occurredAt])
-}
+}
+// REQ-AVL-001. One-tap "still available?" link sent to the owner: 128-bit random token,
+// stored as a SHA-256 hash, single use, 72 hours. Answering needs no sign-in.
+model ConfirmToken {
+ tokenHash String @id @db.Char(64)
+ listingId String @db.Char(36)
+ expiresAt DateTime
+ usedAt DateTime?
+ answer String? @db.VarChar(20)
+ createdAt DateTime @default(now())
+ @@index([listingId, createdAt])
+}
+// REQ-AVL-001. A seeker asking the owner whether a listing is still free (1 per listing per
+// user per 24 hours). answeredAt is set when the owner confirms or closes the listing.
+model AvailabilityRequest {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ requesterId String @db.Char(36)
+ answeredAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([listingId, requesterId, createdAt])
+}
+// Feedback and suggestions from guests and signed-in users, read by staff.
+model Feedback {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String? @db.Char(36)
+ kind String @db.VarChar(20)
+ message String @db.Text
+ page String? @db.VarChar(200)
+ contact String? @db.VarChar(100)
+ status String @default("new") @db.VarChar(20)
+ ipHash String? @db.Char(64)
+ handledById String? @db.Char(36)
+ handledAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([status, createdAt])
+ @@index([ipHash, createdAt])
+}

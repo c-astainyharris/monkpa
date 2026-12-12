@@ -21,73 +21,99 @@ export type CategoryField = {
   maxLength?: number;
 };
 
-/** Fields stored as Listing columns; every other key is stored in Listing.attributes. */
-export const COLUMN_FIELDS = ['bedrooms', 'bathrooms', 'bathroomType', 'kitchen', 'waterSource', 'power', 'hasFence', 'furnished', 'advanceMonths'] as const;
+/** Fields stored as Listing columns (searchable); every other key is stored in Listing.attributes. */
+export const COLUMN_FIELDS = ['dealType', 'bedrooms', 'bathrooms', 'bathroomType', 'kitchen', 'waterSource', 'power', 'hasFence', 'furnished', 'advanceMonths'] as const;
 export type ColumnField = (typeof COLUMN_FIELDS)[number];
 
-const bathroom: CategoryField = {
-  key: 'bathroomType',
-  label: 'Bathroom',
+const yesNo = (key: string, label: string, required = false, filterable = true): CategoryField => ({ key, label, type: 'boolean', required, filterable });
+const opt = (value: string, label: string) => ({ value, label });
+
+const roomType: CategoryField = {
+  key: 'roomType',
+  label: 'Type of room',
   type: 'select',
   required: true,
   filterable: true,
-  options: [
-    { value: 'private', label: 'Private' },
-    { value: 'shared', label: 'Shared' },
-  ],
+  options: [opt('single_room', 'Single room'), opt('shared_bathroom', 'Room with shared bathroom'), opt('self_contained', 'Self-contained room')],
 };
+const dealType = (sale = true): CategoryField => ({
+  key: 'dealType',
+  label: 'For rent or sale',
+  type: 'select',
+  required: true,
+  filterable: true,
+  options: [opt('rent', 'For rent'), opt('lease', 'For lease'), ...(sale ? [opt('sale', 'For sale')] : [])],
+});
+const bathroom = (label = 'Bathroom', required = true): CategoryField => ({
+  key: 'bathroomType',
+  label,
+  type: 'select',
+  required,
+  filterable: true,
+  options: [opt('private', 'Private'), opt('shared', 'Shared')],
+});
 const kitchen: CategoryField = {
   key: 'kitchen',
   label: 'Kitchen',
   type: 'select',
   required: false,
   filterable: true,
-  options: [
-    { value: 'private', label: 'Private kitchen' },
-    { value: 'shared', label: 'Shared kitchen' },
-    { value: 'none', label: 'None' },
-  ],
+  options: [opt('private', 'Private kitchen'), opt('shared', 'Shared kitchen'), opt('none', 'No kitchen')],
 };
-const water: CategoryField = {
+const water = (required = true): CategoryField => ({
   key: 'waterSource',
   label: 'Water source',
   type: 'select',
-  required: true,
+  required,
   filterable: true,
-  options: [
-    { value: 'pipe', label: 'Pipe water' },
-    { value: 'well', label: 'Well water' },
-    { value: 'pump', label: 'Hand pump' },
-    { value: 'none', label: 'None' },
-  ],
-};
-const power: CategoryField = {
+  options: [opt('pipe', 'Pipe water'), opt('well', 'Well water'), opt('pump', 'Hand pump'), opt('none', 'No water')],
+});
+const power = (required = true): CategoryField => ({
   key: 'power',
   label: 'Electricity',
   type: 'select',
-  required: true,
+  required,
   filterable: true,
-  options: [
-    { value: 'lec', label: 'LEC' },
-    { value: 'solar', label: 'Solar' },
-    { value: 'generator', label: 'Generator' },
-    { value: 'none', label: 'None' },
-  ],
-};
-const fence: CategoryField = { key: 'hasFence', label: 'Fence / gate', type: 'boolean', required: false, filterable: true };
-const furnished: CategoryField = { key: 'furnished', label: 'Furnished', type: 'boolean', required: false, filterable: true };
-const advance: CategoryField = { key: 'advanceMonths', label: 'Months of advance rent', type: 'integer', required: false, filterable: false, min: 0, max: 24 };
+  options: [opt('lec', 'LEC'), opt('solar', 'Solar'), opt('generator', 'Generator'), opt('none', 'No current')],
+});
+const fence = yesNo('hasFence', 'Fence or gate');
+const furnished = yesNo('furnished', 'Furnished');
+const parking = yesNo('parking', 'Parking space', false, false);
+const advance: CategoryField = { key: 'advanceMonths', label: 'Months of rent paid in advance', type: 'integer', required: false, filterable: false, min: 0, max: 24 };
 const bedrooms: CategoryField = { key: 'bedrooms', label: 'Bedrooms', type: 'integer', required: true, filterable: true, min: 0, max: 20 };
 const bathrooms: CategoryField = { key: 'bathrooms', label: 'Bathrooms', type: 'integer', required: false, filterable: false, min: 0, max: 20 };
+const floorArea: CategoryField = { key: 'floorArea', label: 'Floor space (square feet)', type: 'integer', required: false, filterable: false, min: 1, max: 100000 };
 const optional = (field: CategoryField): CategoryField => ({ ...field, required: false });
 
-const ROOM = [bathroom, kitchen, water, power, fence, furnished, advance];
-const HOUSING = [bedrooms, bathrooms, kitchen, water, power, fence, furnished, advance];
-const COMMERCIAL = [optional(water), optional(power), fence];
-const STAY = [optional(water), optional(power), fence];
+const ROOM = [roomType, bathroom(), kitchen, water(), power(), fence, furnished, advance];
+const HOUSING = [dealType(), bedrooms, bathrooms, kitchen, water(false), power(false), fence, furnished, parking, advance];
+const SHOP = [dealType(), floorArea, yesNo('roadside', 'On the main road', false, false), power(false), water(false), fence, advance];
+const OFFICE = [
+  dealType(),
+  { key: 'rooms', label: 'Number of rooms', type: 'integer', required: true, filterable: false, min: 1, max: 200 } as CategoryField,
+  floorArea,
+  power(false),
+  water(false),
+  furnished,
+  parking,
+  advance,
+];
+const STAY = [
+  { key: 'rooms', label: 'Rooms available', type: 'integer', required: false, filterable: false, min: 1, max: 500 } as CategoryField,
+  bathroom('Bathroom in the room', false),
+  yesNo('airCon', 'Air conditioning', false, false),
+  yesNo('wifi', 'Wi-Fi', false, false),
+  power(false),
+  yesNo('breakfast', 'Breakfast included', false, false),
+  parking,
+  { key: 'checkIn', label: 'Check-in time', type: 'text', required: false, filterable: false, maxLength: 40 } as CategoryField,
+];
 const FOOD: CategoryField[] = [
   { key: 'openingHours', label: 'Opening hours', type: 'text', required: true, filterable: false, maxLength: 120 },
-  { key: 'dishes', label: 'Typical dishes', type: 'text', required: false, filterable: false, maxLength: 300 },
+  { key: 'dishes', label: 'Main dishes', type: 'text', required: false, filterable: false, maxLength: 300 },
+  yesNo('dineIn', 'Seats to eat in', false, false),
+  yesNo('takeaway', 'Takeaway', false, false),
+  yesNo('delivery', 'Delivery', false, false),
 ];
 
 /** Launch field lists by category key, written by the seed (spec "Phase 1 categories"). */
@@ -95,17 +121,36 @@ export const CATEGORY_FIELDS: Record<string, { group: string; fields: CategoryFi
   empty_single_room: { group: 'room', fields: ROOM },
   apartment: { group: 'housing', fields: HOUSING },
   whole_house: { group: 'housing', fields: HOUSING },
-  shop: { group: 'housing', fields: COMMERCIAL },
-  office: { group: 'housing', fields: COMMERCIAL },
+  shop: { group: 'housing', fields: SHOP },
+  office: { group: 'housing', fields: OFFICE },
   hotel: { group: 'hospitality', fields: STAY },
   guest_house: { group: 'hospitality', fields: STAY },
   restaurant: { group: 'food', fields: FOOD },
   cook_shop: { group: 'food', fields: FOOD },
-  land: { group: 'land', fields: [] },
+  land: { group: 'land', fields: [dealType(), optional(floorArea)] },
   school: { group: 'education', fields: [] },
   park: { group: 'leisure', fields: [] },
   event_centre: { group: 'leisure', fields: [] },
 };
+
+export type PricePeriod = 'per_month' | 'per_year' | 'per_night' | 'one_time';
+export type Pricing = { label: string; periods: PricePeriod[]; default: PricePeriod };
+
+/**
+ * How each kind of listing is priced: rooms and rentals by the month or year, a sale once,
+ * hotels by the night, food places by a typical meal.
+ */
+export function pricingFor(groupKey: string, deal?: unknown): Pricing {
+  if (deal === 'sale') return { label: 'Sale price', periods: ['one_time'], default: 'one_time' };
+  switch (groupKey) {
+    case 'hospitality':
+      return { label: 'Price', periods: ['per_night', 'per_month'], default: 'per_night' };
+    case 'food':
+      return { label: 'Typical meal price', periods: ['one_time'], default: 'one_time' };
+    default:
+      return { label: 'Rent', periods: ['per_month', 'per_year'], default: 'per_month' };
+  }
+}
 
 /** Read a category's field list from its JSON column, dropping anything malformed. */
 export function parseFields(raw: unknown): CategoryField[] {

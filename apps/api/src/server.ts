@@ -17,8 +17,12 @@ import { csrfProtection } from './middleware/csrf.js';
 import { engagementRoutes } from './modules/engagement/routes.js';
 import { listingRoutes } from './modules/listings/routes.js';
 import { moderationRoutes, startModerationJobs } from './modules/moderation/routes.js';
+import { availabilityRoutes, startAvailabilityJobs } from './modules/availability/routes.js';
+import { feedbackRoutes } from './modules/feedback/routes.js';
+import { SALE_WINDOWS } from './modules/availability/freshness.js';
 import { mediaConfig, thumbUrl } from './modules/media/media.js';
 import { initialsOf } from './modules/engagement/rules.js';
+import { pricingFor } from './modules/listings/fields.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(currentDir, '../../../.env') });
@@ -125,14 +129,19 @@ const pinInclude = {
 
 const publicStatuses = [ListingStatus.active, ListingStatus.needs_confirmation];
 
-// A listing leaves search results when its category's hide window passes.
-async function freshCategoryWindows() {
+// A listing leaves search results when its hide window passes (REQ-AVL-001), even before the
+// hourly job marks it hidden. Listings for sale use the sale window.
+async function freshCategoryWindows(): Promise<Prisma.ListingWhereInput[]> {
   const categories = await prisma.category.findMany({ select: { id: true, hideDays: true } });
   const now = Date.now();
-  return categories.map((category) => ({
-    categoryId: category.id,
-    lastConfirmedAt: { gte: new Date(now - category.hideDays * DAY_MS) },
-  }));
+  return categories.flatMap((category) => [
+    {
+      categoryId: category.id,
+      OR: [{ dealType: null }, { dealType: { not: 'sale' } }],
+      lastConfirmedAt: { gte: new Date(now - category.hideDays * DAY_MS) },
+    },
+    { categoryId: category.id, dealType: 'sale', lastConfirmedAt: { gte: new Date(now - SALE_WINDOWS.hideDays * DAY_MS) } },
+  ]);
 }
 
 app.get('/api/v1/health', (_req, res) =>
@@ -143,7 +152,8 @@ app.get(
   '/api/v1/categories',
   asyncRoute(async (_req, res) => {
     const items = await prisma.category.findMany({ where: { enabled: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
-    res.json({ items });
+    // How each type is priced: rent by month or year, sale once, hotels by night, food by meal.
+    res.json({ items: items.map((item) => ({ ...item, pricing: pricingFor(item.groupKey), salePricing: pricingFor(item.groupKey, 'sale') })) });
   }),
 );
 
@@ -152,6 +162,8 @@ app.use('/api/v1', locationRoutes(prisma));
 app.use('/api/v1', engagementRoutes(prisma));
 app.use('/api/v1', listingRoutes(prisma));
 app.use('/api/v1', moderationRoutes(prisma));
+app.use('/api/v1', availabilityRoutes(prisma));
+app.use('/api/v1', feedbackRoutes(prisma));
 
 app.get(
   '/api/v1/listings',
@@ -166,6 +178,7 @@ app.get(
     const waterSource = text(req.query.waterSource).toLowerCase();
     const power = text(req.query.power).toLowerCase();
     const kitchen = text(req.query.kitchen).toLowerCase();
+    const dealType = text(req.query.dealType).toLowerCase();
     const hasFence = toBool(req.query.hasFence);
     const furnished = toBool(req.query.furnished);
     const verifiedOnly = toBool(req.query.verifiedOnly);
@@ -223,6 +236,7 @@ app.get(
     if ((POWER_SOURCES as readonly string[]).includes(power)) where.power = power;
     if ((KITCHENS as readonly string[]).includes(kitchen)) where.kitchen = kitchen;
     if (hasFence !== undefined) where.hasFence = hasFence;
+    if (dealType === 'rent' || dealType === 'lease' || dealType === 'sale') where.dealType = dealType;
     if (furnished !== undefined) where.furnished = furnished;
     if (verifiedOnly) where.verificationLevel = { in: ['verified', 'certified'] };
 
@@ -291,8 +305,9 @@ app.get(
     if (typeof listingId !== 'string' || !listingId) {
       return sendProblem(res, 400, 'validation_failed', 'A valid listing ID is required.');
     }
+    // A hidden listing (not confirmed for too long) still opens, with a notice (REQ-AVL-001).
     const item = await prisma.listing.findFirst({
-      where: { id: listingId, deletedAt: null, status: { in: publicStatuses } },
+      where: { id: listingId, deletedAt: null, status: { in: [...publicStatuses, ListingStatus.hidden] } },
       include: {
         ...listingInclude,
         media: { orderBy: { sortOrder: 'asc' } },
@@ -367,7 +382,10 @@ app.use(problemErrorHandler);
 
 app.listen(port, () => console.log(`MonKPa API listening on http://localhost:${port}`));
 // Hourly: queued listings move into review as the daily cap allows (REQ-MOD-001).
-if (process.env.JOBS_ENABLED !== 'false') startModerationJobs(prisma);
+if (process.env.JOBS_ENABLED !== 'false') {
+  startModerationJobs(prisma);
+  startAvailabilityJobs(prisma);
+}
 process.on('SIGINT', async () => {
   await prisma.$disconnect();
   process.exit(0);

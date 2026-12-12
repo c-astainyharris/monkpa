@@ -2,40 +2,102 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getListings, type Listing, type ListingQuery } from '../api';
 import { Icon } from '../ui/Icon';
-import { ListingCard } from '../ui/ListingCard';
-import { BottomNav, Page, TopBar } from '../ui/Shell';
+import { ListingCard, ListingCardSkeleton } from '../ui/ListingCard';
+import { BottomNav, Container, Page, SiteFooter, TopBar } from '../ui/Shell';
+import { filtersFor, typeCopy, useCategories, type FilterKey } from '../ui/listingTypes';
 import { loadPlace, placeParams } from '../ui/state';
+import { usePilot } from '../ui/pilot';
 
 const PAGE_SIZE = 20;
 
 // Filter keys kept in the address, so a search can be shared or reopened.
-const FILTER_KEYS = ['category', 'currency', 'priceMin', 'priceMax', 'bathroomType', 'waterSource', 'power', 'hasFence', 'furnished', 'verifiedOnly'] as const;
+const FILTER_KEYS = ['category', 'currency', 'priceMin', 'priceMax', 'bathroomType', 'waterSource', 'power', 'hasFence', 'furnished', 'verifiedOnly', 'dealType', 'bedrooms'] as const;
 
-const CATEGORY_OPTIONS: Array<[string, string]> = [
-  ['all', 'All categories'],
-  ['empty_single_room', 'Empty Room'],
-  ['apartment', 'Apartment'],
-  ['whole_house', 'Whole House'],
-  ['shop,office', 'Shops & Offices'],
-  ['hotel,guest_house', 'Hotels & Guest Houses'],
-  ['restaurant,cook_shop', 'Restaurants & Cook Shops'],
+const CATEGORY_OPTIONS: Array<[string, string, string]> = [
+  ['all', 'Everything', 'places'],
+  ['empty_single_room', 'Empty rooms', 'rooms'],
+  ['apartment', 'Apartments', 'apartments'],
+  ['whole_house', 'Whole houses', 'houses'],
+  ['shop,office', 'Shops and offices', 'places'],
+  ['hotel,guest_house', 'Hotels and guest houses', 'places to stay'],
+  ['restaurant,cook_shop', 'Restaurants and cook shops', 'places to eat'],
 ];
 
-const selectClass =
-  'min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
+const FILTER_OPTIONS: Record<Exclude<FilterKey, 'furnished'>, { label: string; options: Array<[string, string]> }> = {
+  bathroomType: {
+    label: 'Bathroom',
+    options: [
+      ['private', 'Private'],
+      ['shared', 'Shared'],
+    ],
+  },
+  waterSource: {
+    label: 'Water',
+    options: [
+      ['pipe', 'Pipe water'],
+      ['well', 'Well water'],
+      ['pump', 'Hand pump'],
+    ],
+  },
+  power: {
+    label: 'Electricity',
+    options: [
+      ['lec', 'LEC'],
+      ['solar', 'Solar'],
+      ['generator', 'Generator'],
+      ['none', 'None'],
+    ],
+  },
+  hasFence: {
+    label: 'Fence or gate',
+    options: [
+      ['true', 'Fenced or gated'],
+      ['false', 'Open yard'],
+    ],
+  },
+  dealType: {
+    label: 'Rent or buy',
+    options: [
+      ['rent', 'For rent'],
+      ['lease', 'For lease'],
+      ['sale', 'For sale'],
+    ],
+  },
+  bedrooms: {
+    label: 'Bedrooms',
+    options: [
+      ['1', '1 or more'],
+      ['2', '2 or more'],
+      ['3', '3 or more'],
+      ['4', '4 or more'],
+    ],
+  },
+};
 
-/** Search results with filters, sort, list/compact view and an on-demand pin map. */
+const selectClass =
+  'min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-sm focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none transition-shadow';
+
+/** Search results: filters that fit the chosen type, sort, list or grid, and a map on tap. */
 export function SearchPage() {
   const navigate = useNavigate();
+  const categories = useCategories();
   const [params, setParams] = useSearchParams();
   const place = loadPlace();
   // A place in the address wins over the remembered one (shared links).
   const placeIds = useMemo(() => {
-    const fromUrl = { countyId: params.get('countyId') ?? '', districtId: params.get('districtId') ?? '', communityId: params.get('communityId') ?? '' };
+    const fromUrl = {
+      countyId: params.get('countyId') ?? '',
+      districtId: params.get('districtId') ?? '',
+      communityId: params.get('communityId') ?? '',
+    };
     return fromUrl.countyId || fromUrl.communityId || fromUrl.districtId ? fromUrl : placeParams(place);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
-  const placeLabel = params.get('countyId') && params.get('countyId') !== place.countyId ? 'Chosen location' : place.label;
+  const pilot = usePilot();
+  // During the pilot, "anywhere" means anywhere in the pilot county.
+  const anywhere = !params.get('countyId') && !place.countyId;
+  const placeLabel = params.get('countyId') && params.get('countyId') !== place.countyId ? 'Chosen location' : anywhere && pilot ? `Anywhere in ${pilot.name}` : place.label;
+  const placeShort = params.get('countyId') && params.get('countyId') !== place.countyId ? 'this area' : anywhere && pilot ? pilot.name : place.short;
 
   const category = params.get('category') ?? 'empty_single_room';
   const sort = params.get('sort') ?? 'relevant';
@@ -60,26 +122,32 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  const allowed = filtersFor(category);
   const query = useMemo<ListingQuery>(() => {
     const value = (key: string) => params.get(key) ?? '';
+    // Only filters that apply to the chosen type are sent.
+    const typed = (key: FilterKey) => ((allowed as string[]).includes(key) ? value(key) : '');
     const priceSet = value('priceMin') || value('priceMax');
     return {
       q: value('q'),
       category: category === 'all' ? '' : category,
       sort,
-      // A price filter needs a currency; with "USD & LRD" the price is read as dollars.
+      // A price filter needs a currency; with "USD and LRD" the price is read as dollars.
       currency: value('currency') || (priceSet ? 'USD' : ''),
       priceMin: value('priceMin'),
       priceMax: value('priceMax'),
-      bathroomType: value('bathroomType'),
-      waterSource: value('waterSource'),
-      power: value('power'),
-      hasFence: value('hasFence'),
-      furnished: value('furnished'),
+      bathroomType: typed('bathroomType'),
+      waterSource: typed('waterSource'),
+      power: typed('power'),
+      hasFence: typed('hasFence'),
+      furnished: typed('furnished'),
+      dealType: typed('dealType'),
+      bedrooms: typed('bedrooms'),
       verifiedOnly: value('verifiedOnly'),
       ...placeIds,
       limit: String(PAGE_SIZE),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, category, sort, placeIds]);
 
   useEffect(() => {
@@ -145,237 +213,307 @@ export function SearchPage() {
 
   const currency = params.get('currency') ?? '';
   const symbol = currency === 'LRD' ? 'L$' : '$';
-  const noun = category === 'empty_single_room' ? ['room', 'rooms'] : ['place', 'places'];
-  const filtersOn = FILTER_KEYS.filter((key) => key !== 'category' && params.get(key)).length;
+  const option = CATEGORY_OPTIONS.find(([value]) => value === category) ?? CATEGORY_OPTIONS[0];
+  const noun = option[2];
+  const filtersOn = FILTER_KEYS.filter(
+    (key) => key !== 'category' && params.get(key) && (['currency', 'priceMin', 'priceMax', 'verifiedOnly'].includes(key) || (allowed as string[]).includes(key)),
+  ).length;
+  const pricePeriod = category === 'hotel,guest_house' ? ' a night' : category === 'restaurant,cook_shop' ? ' a meal' : '';
+
+  const filters = (
+    <div className="flex flex-col gap-gutter-md">
+      <div className="flex items-center justify-between">
+        <h2 className="font-title text-title-md text-light-on-surface">Filters</h2>
+        <button type="button" onClick={resetAll} className="press font-label text-label-md text-light-primary hover:underline">
+          Clear all
+        </button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-1 gap-gutter-sm">
+        <label className="col-span-2 lg:col-span-1 flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant">Type</span>
+          <select value={category} onChange={(e) => setParam('category', e.target.value)} className={selectClass}>
+            {CATEGORY_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant">Currency</span>
+          <select value={currency} onChange={(e) => setParam('currency', e.target.value)} className={selectClass}>
+            <option value="">USD and LRD</option>
+            <option value="USD">USD ($)</option>
+            <option value="LRD">LRD (L$)</option>
+          </select>
+        </label>
+        <div className="flex flex-col gap-gutter-xs col-span-1 lg:col-span-1">
+          <span className="font-label text-label-md text-light-on-surface-variant">
+            Price ({symbol}
+            {pricePeriod})
+          </span>
+          <div className="grid grid-cols-2 gap-gutter-xs">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="Min"
+              aria-label="Minimum price"
+              value={params.get('priceMin') ?? ''}
+              onChange={(e) => setParam('priceMin', e.target.value)}
+              className={selectClass}
+            />
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="Max"
+              aria-label="Maximum price"
+              value={params.get('priceMax') ?? ''}
+              onChange={(e) => setParam('priceMax', e.target.value)}
+              className={selectClass}
+            />
+          </div>
+        </div>
+        {!currency && (params.get('priceMin') || params.get('priceMax')) && (
+          <p className="col-span-2 lg:col-span-1 font-body text-body-sm text-light-on-surface-variant">The price filter uses US dollars. Choose LRD for prices in Liberian dollars.</p>
+        )}
+        {allowed
+          .filter((key): key is Exclude<FilterKey, 'furnished'> => key !== 'furnished')
+          .map((key) => (
+            <label key={key} className="flex flex-col gap-gutter-xs animate-fade-in">
+              <span className="font-label text-label-md text-light-on-surface-variant">{FILTER_OPTIONS[key].label}</span>
+              <select value={params.get(key) ?? ''} onChange={(e) => setParam(key, e.target.value)} className={selectClass}>
+                <option value="">Any</option>
+                {FILTER_OPTIONS[key].options.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between lg:flex-col lg:items-start gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+        {allowed.includes('furnished') && (
+          <label className="inline-flex items-center gap-gutter-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={params.get('furnished') === 'true'}
+              onChange={(e) => setParam('furnished', e.target.checked ? 'true' : '')}
+              className="rounded border-light-outline text-light-primary focus:ring-light-primary"
+            />
+            <span className="font-body text-body-sm text-light-on-surface">Furnished only</span>
+          </label>
+        )}
+        <label className="inline-flex items-center gap-gutter-xs cursor-pointer">
+          <input
+            type="checkbox"
+            checked={params.get('verifiedOnly') === 'true'}
+            onChange={(e) => setParam('verifiedOnly', e.target.checked ? 'true' : '')}
+            className="rounded border-light-outline text-light-primary focus:ring-light-primary"
+          />
+          <span className="font-body text-body-sm text-light-on-surface">Verified only</span>
+        </label>
+      </div>
+    </div>
+  );
 
   return (
     <Page>
       <TopBar />
-      <main className="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md pb-gutter-md">
-        {/* Search & location bar */}
-        <section className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm">
-            <label className="relative flex-1 flex items-center">
-              <span className="sr-only">Search rooms</span>
-              <Icon name="search" className="absolute left-gutter-md text-light-on-surface-variant text-[20px]" />
-              <input
-                type="search"
-                value={q}
-                maxLength={100}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search Red Light, ELWA, Sinkor..."
-                className="w-full min-h-[44px] pl-[44px] pr-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none"
-              />
-            </label>
-            <button
-              type="button"
-              aria-expanded={showFilters}
-              aria-controls="filterPanel"
-              onClick={() => setShowFilters((value) => !value)}
-              className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface hover:border-light-primary"
-            >
-              <Icon name="tune" className="text-[18px]" />
-              <span className="font-label text-label-md">Filters{filtersOn ? ` (${filtersOn})` : ''}</span>
-            </button>
-          </div>
-          <Link
-            to="/location?next=/search"
-            className="flex items-center justify-between min-h-[40px] px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant"
-          >
-            <span className="flex items-center gap-gutter-xs min-w-0">
-              <Icon name="location_on" className="text-light-primary text-[18px] shrink-0" />
-              <span className="font-body text-body-sm text-light-on-surface truncate">{placeLabel}</span>
-            </span>
-            <span className="font-label text-label-md text-light-primary shrink-0">Change</span>
-          </Link>
-        </section>
+      <main className="flex-1 flex flex-col">
+        <Container className="pt-gutter-md md:pt-gutter-lg pb-gutter-md grid grid-cols-1 lg:grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-start">
+          {/* Desktop: filters stay on the left */}
+          <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[84px] bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md" aria-label="Filters">
+            {filters}
+          </aside>
 
-        {/* Collapsible filter panel */}
-        {showFilters && (
-          <section id="filterPanel" className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md" aria-label="Property filters">
-            <div className="flex items-center justify-between">
-              <h2 className="font-title text-title-md text-light-on-surface">Filter rooms</h2>
-              <button type="button" onClick={resetAll} className="font-label text-label-md text-light-primary">
-                Clear all
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-gutter-sm">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Category</span>
-                <select value={category} onChange={(e) => setParam('category', e.target.value)} className={selectClass}>
-                  {CATEGORY_OPTIONS.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Currency</span>
-                <select value={currency} onChange={(e) => setParam('currency', e.target.value)} className={selectClass}>
-                  <option value="">USD &amp; LRD</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="LRD">LRD (L$)</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Min price ({symbol})</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  placeholder="0"
-                  value={params.get('priceMin') ?? ''}
-                  onChange={(e) => setParam('priceMin', e.target.value)}
-                  className={selectClass}
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Max price ({symbol})</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  placeholder={currency === 'LRD' ? '20000' : '200'}
-                  value={params.get('priceMax') ?? ''}
-                  onChange={(e) => setParam('priceMax', e.target.value)}
-                  className={selectClass}
-                />
-              </label>
-              {!currency && (params.get('priceMin') || params.get('priceMax')) && (
-                <p className="col-span-2 font-body text-body-sm text-light-on-surface-variant">Price filter shows rooms priced in US dollars. Choose LRD for Liberian-dollar prices.</p>
-              )}
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Bathroom</span>
-                <select value={params.get('bathroomType') ?? ''} onChange={(e) => setParam('bathroomType', e.target.value)} className={selectClass}>
-                  <option value="">Any</option>
-                  <option value="private">Private</option>
-                  <option value="shared">Shared</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Water</span>
-                <select value={params.get('waterSource') ?? ''} onChange={(e) => setParam('waterSource', e.target.value)} className={selectClass}>
-                  <option value="">Any</option>
-                  <option value="pipe">Pipe water</option>
-                  <option value="well">Well water</option>
-                  <option value="pump">Hand pump</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Electricity</span>
-                <select value={params.get('power') ?? ''} onChange={(e) => setParam('power', e.target.value)} className={selectClass}>
-                  <option value="">Any</option>
-                  <option value="lec">LEC</option>
-                  <option value="solar">Solar</option>
-                  <option value="generator">Generator</option>
-                  <option value="none">None</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">Fence / gate</span>
-                <select value={params.get('hasFence') ?? ''} onChange={(e) => setParam('hasFence', e.target.value)} className={selectClass}>
-                  <option value="">Any</option>
-                  <option value="true">Fenced / gated</option>
-                  <option value="false">Open yard</option>
-                </select>
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
-              <label className="inline-flex items-center gap-gutter-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={params.get('furnished') === 'true'}
-                  onChange={(e) => setParam('furnished', e.target.checked ? 'true' : '')}
-                  className="rounded border-light-outline text-light-primary focus:ring-light-primary"
-                />
-                <span className="font-body text-body-sm text-light-on-surface">Furnished only</span>
-              </label>
-              <label className="inline-flex items-center gap-gutter-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={params.get('verifiedOnly') === 'true'}
-                  onChange={(e) => setParam('verifiedOnly', e.target.checked ? 'true' : '')}
-                  className="rounded border-light-outline text-light-primary focus:ring-light-primary"
-                />
-                <span className="font-body text-body-sm text-light-on-surface">Verified only</span>
-              </label>
-            </div>
-          </section>
-        )}
-
-        {/* Results toolbar */}
-        <section className="flex flex-wrap items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-md text-light-on-surface-variant" aria-live="polite">
-            {items === null ? 'Searching…' : `${total} ${total === 1 ? noun[0] : noun[1]} available`}
-          </span>
-          <div className="flex items-center gap-gutter-xs">
-            <select
-              aria-label="Sort listings"
-              value={sort}
-              onChange={(e) => setParam('sort', e.target.value === 'relevant' ? '' : e.target.value)}
-              className="min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none"
-            >
-              <option value="relevant">Most Relevant</option>
-              <option value="newest">Newest</option>
-              <option value="price_asc">Price: Low to High</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => setCompact((value) => !value)}
-              aria-label={compact ? 'Switch to large cards' : 'Switch to compact list view'}
-              className="w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center text-light-on-surface"
-            >
-              <Icon name={compact ? 'grid_view' : 'view_list'} className="text-[18px]" />
-            </button>
-            <button
-              type="button"
-              aria-expanded={showMap}
-              onClick={() => setShowMap((value) => !value)}
-              className="inline-flex items-center gap-gutter-xs min-h-[36px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-md"
-            >
-              <Icon name="map" className="text-[16px]" />
-              <span>Map</span>
-            </button>
-          </div>
-        </section>
-
-        {showMap && <PinMap items={items ?? []} placeLabel={placeLabel} onClose={() => setShowMap(false)} onOpen={(id) => navigate(`/listing/${id}`)} />}
-
-        {error && (
-          <p role="alert" className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">
-            {error}
-          </p>
-        )}
-
-        {items && items.length > 0 && (
-          <section className="flex flex-col gap-gutter-md" aria-label="Room listings">
-            {items.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} compact={compact} linkLabel="View room" />
-            ))}
-            {items.length < total && (
-              <button
-                type="button"
-                onClick={loadMore}
-                disabled={loadingMore}
-                className="min-h-[44px] rounded border border-light-outline text-light-on-surface font-label text-label-lg disabled:opacity-60"
+          <div className="lg:col-span-9 flex flex-col gap-gutter-md min-w-0">
+            {/* Search and location */}
+            <section className="flex flex-col md:flex-row gap-gutter-sm">
+              <div className="flex items-center gap-gutter-sm flex-1">
+                <label className="relative flex-1 flex items-center">
+                  <span className="sr-only">Search</span>
+                  <Icon name="search" className="absolute left-gutter-md text-light-on-surface-variant text-[20px]" />
+                  <input
+                    type="search"
+                    value={q}
+                    maxLength={100}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Search Red Light, ELWA, Sinkor..."
+                    className="w-full min-h-[44px] pl-[44px] pr-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none transition-shadow"
+                  />
+                </label>
+                <button
+                  type="button"
+                  aria-expanded={showFilters}
+                  aria-controls="filterPanel"
+                  onClick={() => setShowFilters((value) => !value)}
+                  className={`press lg:hidden inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded border ${
+                    showFilters
+                      ? 'bg-light-primary text-light-on-primary border-light-primary'
+                      : 'bg-light-surface-container-lowest border-light-outline text-light-on-surface hover:border-light-primary'
+                  }`}
+                >
+                  <Icon name="tune" className="text-[18px]" />
+                  <span className="font-label text-label-md">Filters{filtersOn ? ` (${filtersOn})` : ''}</span>
+                </button>
+              </div>
+              <Link
+                to="/location?next=/search"
+                className="press flex items-center justify-between gap-gutter-sm min-h-[40px] md:min-h-[44px] md:w-72 px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary"
               >
-                {loadingMore ? 'Loading…' : `Show more (${total - items.length} left)`}
-              </button>
-            )}
-          </section>
-        )}
+                <span className="flex items-center gap-gutter-xs min-w-0">
+                  <Icon name="location_on" className="text-light-primary text-[18px] shrink-0" />
+                  <span className="font-body text-body-sm text-light-on-surface truncate">{placeLabel}</span>
+                </span>
+                <span className="font-label text-label-md text-light-primary shrink-0">Change</span>
+              </Link>
+            </section>
 
-        {items && items.length === 0 && !error && (
-          <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm">
-            <Icon name="search_off" className="text-light-on-surface-variant text-[36px]" />
-            <h2 className="font-title text-title-md text-light-on-surface">No {noun[1]} match those filters</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">Try clearing a filter or expanding your community search.</p>
-            <button type="button" onClick={resetAll} className="min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg">
-              Reset filters
-            </button>
-          </section>
-        )}
+            {/* Type chips: quick switch between kinds of listing */}
+            <div className="flex gap-gutter-xs overflow-x-auto no-scrollbar -mx-gutter-md px-gutter-md md:mx-0 md:px-0" role="tablist" aria-label="Type">
+              {CATEGORY_OPTIONS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === value}
+                  onClick={() => setParam('category', value)}
+                  className={`press shrink-0 min-h-[36px] px-gutter-md rounded-full border font-label text-label-md transition-colors duration-150 ${
+                    category === value
+                      ? 'bg-light-primary text-light-on-primary border-light-primary'
+                      : 'bg-light-surface-container-lowest text-light-on-surface-variant border-light-outline-variant hover:border-light-primary hover:text-light-primary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Mobile and tablet: filters open on tap */}
+            {showFilters && (
+              <section id="filterPanel" className="lg:hidden animate-fade-up bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md" aria-label="Filters">
+                {filters}
+              </section>
+            )}
+
+            {/* Results toolbar */}
+            <section className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div className="flex flex-col">
+                <h1 className="hidden md:block font-headline text-headline-lg text-light-on-surface">
+                  {option[1]} in {placeShort}
+                </h1>
+                <span className="font-label text-label-md md:font-body md:text-body-md text-light-on-surface-variant" aria-live="polite">
+                  {items === null ? 'Searching…' : `${total} ${total === 1 ? noun.replace(/s$/, '') : noun} found`}
+                </span>
+              </div>
+              <div className="flex items-center gap-gutter-xs">
+                <select
+                  aria-label="Sort"
+                  value={sort}
+                  onChange={(e) => setParam('sort', e.target.value === 'relevant' ? '' : e.target.value)}
+                  className="min-h-[36px] md:min-h-[40px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md focus:outline-none focus:ring-2 focus:ring-light-primary/20"
+                >
+                  <option value="relevant">Most relevant</option>
+                  <option value="newest">Newest</option>
+                  <option value="price_asc">Price: low to high</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setCompact((value) => !value)}
+                  aria-label={compact ? 'Show as cards' : 'Show as a list'}
+                  title={compact ? 'Show as cards' : 'Show as a list'}
+                  className="press w-9 h-9 md:w-10 md:h-10 rounded bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center text-light-on-surface hover:border-light-primary"
+                >
+                  <Icon name={compact ? 'grid_view' : 'view_list'} className="text-[18px]" />
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showMap}
+                  onClick={() => setShowMap((value) => !value)}
+                  className={`press inline-flex items-center gap-gutter-xs min-h-[36px] md:min-h-[40px] px-gutter-sm md:px-gutter-md rounded border font-label text-label-md ${
+                    showMap
+                      ? 'bg-light-primary text-light-on-primary border-light-primary'
+                      : 'bg-light-surface-container-lowest border-light-outline-variant text-light-primary hover:border-light-primary'
+                  }`}
+                >
+                  <Icon name="map" className="text-[16px]" />
+                  <span>Map</span>
+                </button>
+              </div>
+            </section>
+
+            {showMap && <PinMap items={items ?? []} placeLabel={placeLabel} onClose={() => setShowMap(false)} onOpen={(id) => navigate(`/listing/${id}`)} />}
+
+            {error && (
+              <p role="alert" className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">
+                {error}
+              </p>
+            )}
+
+            {items === null && (
+              <div className={`grid gap-gutter-md md:gap-gutter-lg ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
+                {[0, 1, 2, 3].map((key) => (
+                  <ListingCardSkeleton key={key} compact={compact} />
+                ))}
+              </div>
+            )}
+
+            {items && items.length > 0 && (
+              <section className="flex flex-col gap-gutter-md md:gap-gutter-lg" aria-label="Results">
+                <div className={`grid gap-gutter-md md:gap-gutter-lg ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
+                  {items.map((listing, index) => (
+                    <ListingCard key={listing.id} listing={listing} categories={categories} compact={compact} linkLabel="View" index={index % PAGE_SIZE} />
+                  ))}
+                </div>
+                {items.length < total && (
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="press self-center min-h-[44px] px-gutter-xl rounded border border-light-outline text-light-on-surface font-label text-label-lg hover:border-light-primary hover:text-light-primary disabled:opacity-60"
+                  >
+                    {loadingMore ? 'Loading…' : `Show more (${total - items.length} left)`}
+                  </button>
+                )}
+              </section>
+            )}
+
+            {items && items.length === 0 && !error && (
+              <section className="animate-fade-up bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg md:p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+                <span className="w-14 h-14 rounded-full bg-light-surface-container-low flex items-center justify-center">
+                  <Icon name="search_off" className="text-light-on-surface-variant text-[30px]" />
+                </span>
+                <h2 className="font-title text-title-md text-light-on-surface">{filtersOn || params.get('q') ? `No ${noun} match your search` : `No ${noun} listed in ${placeShort} yet`}</h2>
+                <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant max-w-md">
+                  {filtersOn || params.get('q')
+                    ? 'Try clearing a filter or searching a wider area.'
+                    : `Owners have not posted ${category === 'all' ? 'anything' : typeCopy(category.split(',')[0]).noun + 's'} here yet. Try a nearby community or the whole county.`}
+                </p>
+                <div className="flex flex-wrap justify-center gap-gutter-sm">
+                  {(filtersOn || params.get('q')) && (
+                    <button
+                      type="button"
+                      onClick={resetAll}
+                      className="press min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                  <Link
+                    to="/location?next=/search"
+                    className="press min-h-[40px] px-gutter-md rounded border border-light-outline text-light-on-surface inline-flex items-center font-label text-label-lg hover:border-light-primary"
+                  >
+                    Change location
+                  </Link>
+                </div>
+              </section>
+            )}
+          </div>
+        </Container>
+        <SiteFooter />
       </main>
       <BottomNav />
     </Page>
@@ -383,8 +521,8 @@ export function SearchPage() {
 }
 
 /**
- * On-demand map: opened only on tap, to save data. Pins are placed by their (approximate)
- * coordinates inside the box of the results; no map tiles are downloaded.
+ * Map on tap, to save data. Pins are placed by their (approximate) coordinates inside the box
+ * of the results; no map tiles are downloaded.
  */
 function PinMap({ items, placeLabel, onClose, onOpen }: { items: Listing[]; placeLabel: string; onClose: () => void; onOpen: (id: string) => void }) {
   const pins = items.filter((item) => typeof item.lat === 'number' && typeof item.lng === 'number') as Array<Listing & { lat: number; lng: number }>;
@@ -398,37 +536,41 @@ function PinMap({ items, placeLabel, onClose, onOpen }: { items: Listing[]; plac
   const y = (lat: number) => 94 - ((lat - minLat) / (maxLat - minLat || 1)) * 74;
 
   return (
-    <section className="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+    <section className="animate-fade-up bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
       <div className="flex items-center justify-between gap-gutter-sm">
-        <span className="font-title text-title-md text-light-on-surface truncate">Map ({placeLabel})</span>
-        <button type="button" onClick={onClose} className="font-label text-label-md text-light-primary shrink-0">
+        <span className="font-title text-title-md text-light-on-surface truncate">Map · {placeLabel}</span>
+        <button type="button" onClick={onClose} className="press font-label text-label-md text-light-primary shrink-0 hover:underline">
           Hide map
         </button>
       </div>
-      <div className="relative h-44 rounded bg-light-surface-variant border border-light-outline-variant overflow-hidden">
+      <div className="relative h-44 md:h-72 rounded bg-light-surface-variant border border-light-outline-variant overflow-hidden">
         {pins.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center gap-gutter-xs p-gutter-md text-center">
             <Icon name="pin_drop" className="text-light-primary text-[28px]" />
             <span className="font-body text-body-sm text-light-on-surface">No pins to show for these results.</span>
           </div>
         ) : (
-          pins.map((pin) => (
+          pins.map((pin, index) => (
             <button
               key={pin.id}
               type="button"
               onClick={() => onOpen(pin.id)}
               title={pin.title}
               aria-label={`Open ${pin.title}`}
-              style={{ left: `${x(pin.lng)}%`, top: `${y(pin.lat)}%` }}
-              className="absolute -translate-x-1/2 -translate-y-full text-light-primary hover:text-light-secondary"
+              style={{
+                left: `${x(pin.lng)}%`,
+                top: `${y(pin.lat)}%`,
+                animationDelay: `${index * 50}ms`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-full text-light-primary hover:text-light-secondary hover:scale-110 transition-transform animate-fade-in"
             >
-              <Icon name="location_on" filled className="text-[28px]" />
+              <Icon name="location_on" filled className="text-[28px] drop-shadow" />
             </button>
           ))
         )}
       </div>
       <span className="font-body text-body-sm text-light-on-surface-variant">
-        {pins.length} {pins.length === 1 ? 'pin' : 'pins'} on this page. Room pins are within about 200 m, not the exact door. The map loads only on tap to save mobile data.
+        {pins.length} {pins.length === 1 ? 'pin' : 'pins'} on this page. Room pins are within about 200 m, not at the exact door.
       </span>
     </section>
   );

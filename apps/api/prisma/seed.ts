@@ -6,7 +6,11 @@ import { PrismaClient } from '@prisma/client';
 import { SETTING_DEFAULTS } from '../src/settings.js';
 import { CATEGORY_FIELDS } from '../src/modules/listings/fields.js';
 import { normalizePhone } from '../src/modules/auth/phone.js';
+import { mediaConfig } from '../src/modules/media/media.js';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { COUNTIES, GREATER_MONROVIA_COMMUNITIES } from './data/gazetteer.js';
+import { TOWNS } from './data/towns.js';
+import { MONTSERRADO } from './data/montserrado.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(currentDir, '../../../.env') });
@@ -54,13 +58,15 @@ const RETIRED_KEYS = ['feature.promoted_listings', 'feature.offline_mode'];
 
 /**
  * Sample rooms for local development, so search, the room page, saved rooms and contact
- * history have something to show. Each says it is a sample. Photos are left empty (they come
- * from Cloudinary uploads); the app shows a "no photo" tile instead.
+ * history have something to show. Each says it is a sample. In development (MEDIA_MODE=local)
+ * each gets four drawn sample photos from prisma/data/sample-photos, labelled "Sample photo".
+ * Not seeded in production.
  */
 const DEMO_LISTINGS = [
   {
     title: 'Spacious single room in Paynesville',
     community: 'Red Light',
+    photos: 'red-light',
     lat: 6.2853,
     lng: -10.7058,
     priceAmountMinor: 2500,
@@ -78,6 +84,7 @@ const DEMO_LISTINGS = [
   {
     title: 'Self-contained room off Duport Road',
     community: 'Duport Road South',
+    photos: 'duport',
     lat: 6.2766,
     lng: -10.7324,
     priceAmountMinor: 4500,
@@ -95,6 +102,7 @@ const DEMO_LISTINGS = [
   {
     title: 'Single room with shared bathroom near ELWA',
     community: 'King Gray-ELWA',
+    photos: 'elwa',
     lat: 6.2442,
     lng: -10.6995,
     priceAmountMinor: 450000,
@@ -110,6 +118,44 @@ const DEMO_LISTINGS = [
     level: 'verified',
   },
 ] as const;
+
+const SAMPLE_SCENES = ['1-room', '2-outside', '3-bathroom', '4-compound'];
+const sampleDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'sample-photos');
+
+/**
+ * Copy the drawn sample photos into the local uploads folder and attach them, when the listing
+ * has none. Only with MEDIA_MODE=local: production photos live on Cloudinary.
+ */
+async function seedSamplePhotos(listingId: string, key: string) {
+  let media: ReturnType<typeof mediaConfig>;
+  try {
+    media = mediaConfig();
+  } catch {
+    return;
+  }
+  if (media.mode !== 'local') return;
+  if ((await p.listingMedia.count({ where: { listingId } })) > 0) return;
+  const dir = path.join(media.localDir, 'listings', listingId);
+  await mkdir(dir, { recursive: true });
+  for (const [index, scene] of SAMPLE_SCENES.entries()) {
+    const file = `${key}-${scene}.jpg`;
+    const bytes = await readFile(path.join(sampleDir, file));
+    await writeFile(path.join(dir, file), bytes);
+    await p.listingMedia.create({
+      data: {
+        listingId,
+        kind: 'photo',
+        cloudinaryPublicId: `local/listings/${listingId}/${file}`,
+        secureUrl: `${media.publicBaseUrl}/media/listings/${listingId}/${file}`,
+        sortOrder: index,
+        width: 1200,
+        height: 900,
+        bytes: bytes.length,
+        format: 'jpg',
+      },
+    });
+  }
+}
 
 async function seedDemoListings(ownerId: string, categoryId: number, countyId: string, districtId: string) {
   for (const demo of DEMO_LISTINGS) {
@@ -157,6 +203,8 @@ async function seedDemoListings(ownerId: string, categoryId: number, countyId: s
         data: { listingId: listing.id, fromStatus: 'pending', toStatus: 'active', actorId: ownerId, reasonCode: 'seed', requestId: randomUUID() },
       });
     }
+
+    await seedSamplePhotos(listing.id, demo.photos);
 
     // Verified lasts 60 days and Certified 90 (spec "Verification").
     if (demo.level && !(await p.verification.findFirst({ where: { listingId: listing.id, status: 'approved' } }))) {
@@ -249,7 +297,8 @@ async function main() {
   const greaterMonrovia = await p.district.findUniqueOrThrow({
     where: { countyId_name: { countyId: montserrado.id, name: 'Greater Monrovia' } },
   });
-  if (room) await seedDemoListings(user.id, room.id, montserrado.id, greaterMonrovia.id);
+  // Sample listings are for development and demos, never production.
+  if (room && process.env.NODE_ENV !== 'production') await seedDemoListings(user.id, room.id, montserrado.id, greaterMonrovia.id);
 
   for (const key of FEATURE_SWITCHES) {
     await p.systemSetting.upsert({ where: { key }, update: {}, create: { key, value: false } });
@@ -305,6 +354,53 @@ async function seedGazetteer() {
       await p.community.create({ data: { districtId: greaterMonrovia.id, name: community.name, aliases: community.aliases } });
     } else {
       await ensureAliases(found.aliases, community.aliases, (aliases) => p.community.update({ where: { id: found.id }, data: { aliases } }));
+    }
+  }
+
+  // Towns outside Greater Monrovia, so every county has places to choose.
+  for (const town of TOWNS) {
+    const county = await p.county.findUnique({ where: { name: town.county } });
+    const district = county && (await p.district.findUnique({ where: { countyId_name: { countyId: county.id, name: town.district } } }));
+    if (!district) {
+      console.warn(`Skipped ${town.name}: no district ${town.district} in ${town.county}.`);
+      continue;
+    }
+    const found = await p.community.findUnique({ where: { districtId_name: { districtId: district.id, name: town.name } } });
+    if (!found) {
+      await p.community.create({ data: { districtId: district.id, name: town.name, aliases: town.aliases, lat: town.lat, lng: town.lng } });
+    } else {
+      await ensureAliases(found.aliases, town.aliases, (aliases) => p.community.update({ where: { id: found.id }, data: { aliases } }));
+      if (found.lat === null && town.lat !== undefined) await p.community.update({ where: { id: found.id }, data: { lat: town.lat, lng: town.lng } });
+    }
+  }
+
+  // Montserrado, the pilot county (NEC 2023 list). A community seeded earlier under another
+  // Montserrado district moves to the district NEC gives (Louisiana was under St. Paul River).
+  {
+    for (const place of MONTSERRADO) {
+      const district = await p.district.findUnique({ where: { countyId_name: { countyId: montserrado.id, name: place.district } } });
+      if (!district) {
+        console.warn(`Skipped ${place.name}: no district ${place.district} in Montserrado.`);
+        continue;
+      }
+      const aliases = [...(place.aliases ?? []), place.area].filter((alias) => alias.toLowerCase() !== place.name.toLowerCase());
+      let found = await p.community.findUnique({ where: { districtId_name: { districtId: district.id, name: place.name } } });
+      if (!found) {
+        const elsewhere = await p.community.findFirst({ where: { name: place.name, district: { countyId: montserrado.id }, NOT: { districtId: district.id } } });
+        if (elsewhere) {
+          found = await p.community.update({ where: { id: elsewhere.id }, data: { districtId: district.id } });
+          await p.listing.updateMany({ where: { communityId: elsewhere.id }, data: { districtId: district.id } });
+        }
+      }
+      if (!found) {
+        await p.community.create({ data: { districtId: district.id, name: place.name, aliases, lat: place.lat, lng: place.lng } });
+      } else {
+        const current = found;
+        const have = Array.isArray(current.aliases) ? (current.aliases as string[]) : [];
+        const merged = [...have, ...aliases.filter((alias) => !have.some((old) => old.toLowerCase() === alias.toLowerCase()))];
+        if (merged.length !== have.length) await p.community.update({ where: { id: current.id }, data: { aliases: merged } });
+        if (current.lat === null && place.lat !== undefined) await p.community.update({ where: { id: current.id }, data: { lat: place.lat, lng: place.lng } });
+      }
     }
   }
 

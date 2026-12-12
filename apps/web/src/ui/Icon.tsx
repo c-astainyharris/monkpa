@@ -47,6 +47,12 @@ import SymVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw
 import SymWorkspacePremium from '@material-symbols/svg-400/outlined/workspace_premium.svg?raw';
 import SymProgressActivity from '@material-symbols/svg-400/outlined/progress_activity.svg?raw';
 import SymEdit from '@material-symbols/svg-400/outlined/edit.svg?raw';
+import SymSchedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
+import SymLinkOff from '@material-symbols/svg-400/outlined/link_off.svg?raw';
+import SymTaskAlt from '@material-symbols/svg-400/outlined/task_alt.svg?raw';
+import SymVisibilityOff from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
+import SymHelp from '@material-symbols/svg-400/outlined/help.svg?raw';
+import SymLightbulb from '@material-symbols/svg-400/outlined/lightbulb.svg?raw';
 import SymHomeFill from '@material-symbols/svg-400/outlined/home-fill.svg?raw';
 import SymSearchFill from '@material-symbols/svg-400/outlined/search-fill.svg?raw';
 import SymFavoriteFill from '@material-symbols/svg-400/outlined/favorite-fill.svg?raw';
@@ -60,6 +66,12 @@ import SymLocationOnFill from '@material-symbols/svg-400/outlined/location_on-fi
  * "favorite"; pass filled for the filled form).
  */
 const ICONS = {
+  'lightbulb': SymLightbulb,
+  'schedule': SymSchedule,
+  'link_off': SymLinkOff,
+  'task_alt': SymTaskAlt,
+  'visibility_off': SymVisibilityOff,
+  'help': SymHelp,
   'add': SymAdd,
   'add_circle': SymAddCircle,
   'apartment': SymApartment,

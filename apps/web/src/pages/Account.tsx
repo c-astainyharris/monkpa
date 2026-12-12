@@ -3,12 +3,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { updateProfile } from '../api';
 import { useAuth } from '../auth';
 import { Icon, type IconName } from '../ui/Icon';
-import { BackHeader, BottomNav, Page } from '../ui/Shell';
+import { BackHeader, BottomNav, Page, SiteFooter } from '../ui/Shell';
 import { useToast } from '../ui/state';
 import { problemText } from '../ui/usePhoneSignIn';
 
-const field =
-  'min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
+const field = 'min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
 
 const initialsOf = (name: string | null) =>
   (name ?? '')
@@ -46,7 +45,10 @@ export function AccountPage() {
     setError('');
     try {
       const wa = whatsapp.trim();
-      const result = await updateProfile({ displayName: name.trim(), whatsappPhone: wa && wa !== user.phone ? wa : null });
+      const result = await updateProfile({
+        displayName: name.trim(),
+        whatsappPhone: wa && wa !== user.phone ? wa : null,
+      });
       setUser(result.user);
       toast('Profile settings saved');
     } catch (err) {
@@ -60,20 +62,27 @@ export function AccountPage() {
   const isStaff = user.roles.some((role) => ['super_admin', 'admin', 'moderator'].includes(role));
   const links: Array<{ to: string; icon: IconName; label: string }> = [
     { to: '/my-listings', icon: 'house', label: 'My listings' },
-    ...(isStaff ? [{ to: '/admin', icon: 'verified_user' as IconName, label: 'Admin review queue' }] : []),
+    ...(isStaff
+      ? [
+          {
+            to: '/admin',
+            icon: 'verified_user' as IconName,
+            label: 'Admin review queue',
+          },
+        ]
+      : []),
     { to: '/saved', icon: 'favorite', label: 'Saved rooms' },
     { to: '/contacts', icon: 'history', label: 'Contact history' },
     { to: '/safety', icon: 'shield', label: 'Safety Centre' },
+    { to: '/feedback?from=/account', icon: 'chat', label: 'Send feedback or a suggestion' },
   ];
 
   return (
     <Page>
-      <BackHeader title="Profile & settings" />
-      <main className="flex-1 flex flex-col gap-gutter-md px-gutter-md pt-gutter-md pb-gutter-md">
+      <BackHeader title="Profile and settings" />
+      <main className="page-enter flex-1 w-full md:max-w-3xl md:mx-auto flex flex-col gap-gutter-md px-gutter-md md:px-gutter-lg pt-gutter-md md:pt-gutter-lg pb-gutter-md">
         <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md">
-          <span className="w-14 h-14 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-headline-md shrink-0">
-            {initialsOf(user.displayName)}
-          </span>
+          <span className="w-14 h-14 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-headline-md shrink-0">{initialsOf(user.displayName)}</span>
           <div className="flex flex-col">
             <span className="font-title text-title-lg text-light-on-surface">{user.displayName ?? 'Finish your profile'}</span>
             <span className="font-body text-body-sm text-light-on-surface-variant">{isLister ? 'Lister' : 'Room seeker'} · Phone Confirmed</span>
@@ -89,7 +98,9 @@ export function AccountPage() {
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-light-on-surface-variant">Phone number</span>
             <input type="tel" value={user.phone} readOnly aria-describedby="phone-note" className={`${field} font-mono text-mono-md bg-light-surface-container-low text-light-on-surface-variant`} />
-            <span id="phone-note" className="font-body text-body-sm text-light-on-surface-variant">This is the number you sign in with.</span>
+            <span id="phone-note" className="font-body text-body-sm text-light-on-surface-variant">
+              This is the number you sign in with.
+            </span>
           </label>
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-light-on-surface-variant">WhatsApp number</span>
@@ -134,6 +145,7 @@ export function AccountPage() {
           Sign out
         </button>
       </main>
+      <SiteFooter />
       <BottomNav />
     </Page>
   );

@@ -8,6 +8,7 @@ export const APPROVE_REASONS = {
 
 export const REJECT_REASONS = {
   photos_unclear: 'Photos are unclear or not of this place',
+  ai_generated_photos: 'Photos are AI-generated or edited with AI',
   wrong_category: 'Listed in the wrong category',
   incomplete_details: 'Details are missing or wrong',
   contact_in_text: 'Phone number or link in the text or photos',

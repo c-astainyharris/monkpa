@@ -58,9 +58,9 @@ export function ownerStatusLabel(status: string, closedReason?: string | null): 
     case 'active':
       return 'Active';
     case 'needs_confirmation':
-      return 'Needs Confirmation';
+      return 'Not recently confirmed';
     case 'hidden':
-      return 'Hidden';
+      return 'Hidden from search';
     case 'closed':
       return closedReason === 'withdrawn' ? 'Withdrawn' : 'Rented/Sold';
     case 'expired':

@@ -6,6 +6,7 @@ import { actorOf, requireUser } from '../../middleware/auth.js';
 import { asyncRoute, isUuid, jsonSafe } from '../../lib/http.js';
 import { getBooleanSetting, getNumberSetting } from '../../settings.js';
 import { authConfig } from '../auth/config.js';
+import { onAlreadyRentedReport } from '../availability/routes.js';
 import {
   REPEAT_REPORT_DAYS,
   REPEAT_REPORT_USERS,
@@ -84,9 +85,10 @@ export function engagementRoutes(prisma: PrismaClient) {
   const router = Router();
   const authed = requireUser(prisma);
 
+  // A hidden listing's page still opens (REQ-AVL-001), so its owner can still be reached.
   const findPublicListing = (id: string) =>
     prisma.listing.findFirst({
-      where: { id: id.toLowerCase(), deletedAt: null, status: { in: PUBLIC_STATUSES } },
+      where: { id: id.toLowerCase(), deletedAt: null, status: { in: [...PUBLIC_STATUSES, ListingStatus.hidden] } },
       select: {
         id: true,
         title: true,
@@ -336,9 +338,13 @@ export function engagementRoutes(prisma: PrismaClient) {
           return { report, caseId: moderationCase.id, priority: high ? 'high' : moderationCase.priority, hidden };
         });
 
+        // "Already rented": ask the owner at once; two such reports may mark it unconfirmed.
+        const rented = body.reason === 'already_rented' && !result.hidden ? await onAlreadyRentedReport(prisma, listing.id, userId, requestId) : null;
         res.status(201).json({
           report: { id: result.report.id, reason: result.report.reason, createdAt: result.report.createdAt.toISOString() },
           listingHidden: result.hidden,
+          ownerAsked: rented?.sent ?? false,
+          markedUnconfirmed: rented?.marked ?? false,
         });
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

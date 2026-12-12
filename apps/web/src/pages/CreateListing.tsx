@@ -26,25 +26,37 @@ import {
 } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
-import { Page } from '../ui/Shell';
+import { Page, TopBar } from '../ui/Shell';
+import { describeDetail, typeCopy } from '../ui/listingTypes';
+import { CommunityPicker } from '../ui/CommunityPicker';
+import { usePilot } from '../ui/pilot';
 import { priceLabel } from '../ui/format';
 import { MediaProblem, preparePhoto, prepareVideo } from '../ui/media';
 import { useToast } from '../ui/state';
 
-const STEPS = ['Choose category', 'Details & price', 'Location', 'Photos', 'Contact', 'Preview', 'Submitted'];
+const STEPS = ['Type', 'Details and price', 'Location', 'Photos', 'Contact', 'Preview', 'Submitted'];
 const LOCAL_KEY = 'monkpa_listing_draft';
 const field =
   'min-h-[44px] px-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline font-body text-body-md text-light-on-surface focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none disabled:opacity-60';
 
-// Mockup order: Empty Room first and largest.
-const CATEGORY_NOTES: Record<string, string> = { empty_single_room: 'Single or self-contained room (main product)' };
+const PERIOD_LABELS: Record<PricePeriod, string> = {
+  per_month: 'Per month',
+  per_year: 'Per year',
+  per_night: 'Per night',
+  one_time: 'One-time',
+};
 
-const PERIODS: Array<[PricePeriod, string]> = [
-  ['per_month', 'Monthly'],
-  ['per_year', 'Yearly'],
-  ['per_night', 'Per night'],
-  ['one_time', 'One-time'],
-];
+/** Example text for fields where an example helps. */
+const PLACEHOLDERS: Record<string, string> = {
+  bedrooms: 'e.g. 2',
+  bathrooms: 'e.g. 1',
+  rooms: 'e.g. 4',
+  floorArea: 'e.g. 400',
+  checkIn: 'e.g. From 12 noon',
+  openingHours: 'e.g. Mon to Sat, 8 am to 9 pm',
+  dishes: 'e.g. Jollof rice, palm butter, fufu',
+};
+const UNITS: Record<string, string> = {};
 
 type Form = {
   categoryKey: string;
@@ -132,7 +144,7 @@ export function CreateListing() {
   const toast = useToast();
 
   const [categories, setCategories] = useState<CategoryInfo[]>([]);
-  const [form, setForm] = useState<Form>(() => (editId ? EMPTY : readLocal() ?? EMPTY));
+  const [form, setForm] = useState<Form>(() => (editId ? EMPTY : (readLocal() ?? EMPTY)));
   const [listing, setListing] = useState<OwnerListing | null>(null);
   const [step, setStep] = useState(editId ? 2 : 1);
   const [reached, setReached] = useState(editId ? 6 : 1);
@@ -171,6 +183,22 @@ export function CreateListing() {
 
   const category = categories.find((item) => item.key === form.categoryKey);
   const fields: CategoryField[] = (listing?.category.key === form.categoryKey ? listing.category.fields : category?.fields) ?? [];
+  const pricing = (form.details.dealType === 'sale' ? category?.salePricing : category?.pricing) ?? {
+    label: 'Price',
+    periods: ['per_month', 'per_year', 'per_night', 'one_time'] as PricePeriod[],
+    default: 'per_month' as PricePeriod,
+  };
+  const copy = typeCopy(form.categoryKey);
+  const requiredFields = fields.filter((item) => item.required);
+  const optionalFields = fields.filter((item) => !item.required);
+
+  // Keep the price period valid for the chosen type (and for a sale).
+  const periodsKey = pricing.periods.join(',');
+  useEffect(() => {
+    if (!pricing.periods.includes(form.pricePeriod)) setForm((current) => ({ ...current, pricePeriod: pricing.default }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodsKey, form.pricePeriod]);
+
   const canChangeCategory = !listing || listing.status === 'draft' || listing.status === 'rejected';
   const submittable = !listing || listing.status === 'draft' || listing.status === 'rejected';
   const photos = (listing?.media ?? []).filter((item) => item.kind === 'photo');
@@ -180,7 +208,11 @@ export function CreateListing() {
   if (!user) return <Navigate to={`/sign-in?next=${encodeURIComponent(location.pathname)}`} replace />;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const setDetail = (key: string, value: DetailValue) => setForm((current) => ({ ...current, details: { ...current.details, [key]: value } }));
+  const setDetail = (key: string, value: DetailValue) =>
+    setForm((current) => ({
+      ...current,
+      details: { ...current.details, [key]: value },
+    }));
 
   const input = (): ListingInput => ({
     categoryKey: form.categoryKey,
@@ -227,30 +259,51 @@ export function CreateListing() {
     try {
       if (step === 1) {
         if (!category) throw new MediaProblem('Choose what you are listing.');
+        // Details from another type do not carry over.
+        setForm((current) => ({
+          ...current,
+          details: Object.fromEntries(Object.entries(current.details).filter(([key]) => category.fields?.some((item) => item.key === key))),
+        }));
         if (listing && listing.category.key !== form.categoryKey) {
-          await save({ categoryKey: form.categoryKey });
-          set('details', {});
+          await save({
+            categoryKey: form.categoryKey,
+            pricePeriod: pricing.periods.includes(form.pricePeriod) ? form.pricePeriod : pricing.default,
+          });
         }
         goTo(2);
       } else if (step === 2) {
         const title = form.title.trim();
         const description = form.description.trim();
         if (title.length < 10 || title.length > 80) throw new MediaProblem('The title needs 10 to 80 characters.');
-        if (!(Number(form.price) > 0)) throw new MediaProblem('Enter the price.');
-        if (description.length < 30) throw new MediaProblem('The description needs at least 30 characters. Say what the room has and what is nearby.');
+        if (!(Number(form.price) > 0)) throw new MediaProblem(`Enter the ${pricing.label.toLowerCase()}.`);
+        if (description.length < 30) throw new MediaProblem(`The description needs at least 30 characters. Say what the ${copy.noun} has and what is nearby.`);
         const missing = fields.filter((item) => item.required && (form.details[item.key] === undefined || form.details[item.key] === null || form.details[item.key] === ''));
-        if (missing.length) throw new MediaProblem(`Choose: ${missing.map((item) => item.label).join(', ')}.`);
+        if (missing.length) throw new MediaProblem(`Please fill in: ${missing.map((item) => item.label.toLowerCase()).join(', ')}.`);
         if (listing) {
           const data = input();
-          await save({ title: data.title, description: data.description, priceAmountMinor: data.priceAmountMinor, currency: data.currency, pricePeriod: data.pricePeriod, details: data.details });
+          await save({
+            title: data.title,
+            description: data.description,
+            priceAmountMinor: data.priceAmountMinor,
+            currency: data.currency,
+            pricePeriod: data.pricePeriod,
+            details: data.details,
+          });
         }
         goTo(3);
       } else if (step === 3) {
         if (!form.countyId) throw new MediaProblem('Choose the county.');
+        if (!form.districtId) throw new MediaProblem('Choose the district.');
         if (!form.lat || !form.lng || Number.isNaN(Number(form.lat)) || Number.isNaN(Number(form.lng))) throw new MediaProblem('Set the map pin.');
         if (listing) {
           const data = input();
-          await save({ countyId: data.countyId, districtId: data.districtId, communityId: data.communityId, lat: data.lat, lng: data.lng });
+          await save({
+            countyId: data.countyId,
+            districtId: data.districtId,
+            communityId: data.communityId,
+            lat: data.lat,
+            lng: data.lng,
+          });
         } else {
           const result = await createListing(input());
           setListing(result.item);
@@ -261,7 +314,7 @@ export function CreateListing() {
         }
         goTo(4);
       } else if (step === 4) {
-        if (photos.length < 3) throw new MediaProblem('Please upload at least 3 photos before continuing.');
+        if (photos.length < 3) throw new MediaProblem('Add at least 3 photos to continue.');
         goTo(5);
       } else if (step === 5) {
         const wa = whatsapp.trim();
@@ -339,9 +392,12 @@ export function CreateListing() {
 
   return (
     <Page bottom={editId && step === 7 ? 0 : 92}>
-      <header className="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div className="hidden md:block">
+        <TopBar />
+      </div>
+      <header className="md:hidden sticky top-0 z-30 bg-light-surface-container-lowest/95 backdrop-blur border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-gutter-sm">
-          <button type="button" onClick={close} className="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Close">
+          <button type="button" onClick={close} className="press w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low" aria-label="Close">
             <Icon name="close" className="text-[22px]" />
           </button>
           <div className="flex flex-col">
@@ -353,257 +409,377 @@ export function CreateListing() {
         </div>
         {listing && step < 7 && <span className="font-body text-body-sm text-light-on-surface-variant">Draft saved</span>}
       </header>
-      <div className="w-full h-1.5 bg-light-surface-container-high">
-        <div className="h-full bg-light-primary transition-all duration-surface-enter" style={{ width: `${(step / 7) * 100}%` }} />
+      <div className="md:hidden w-full h-1.5 bg-light-surface-container-high">
+        <div className="h-full bg-light-primary transition-all duration-300 ease-out" style={{ width: `${(step / 7) * 100}%` }} />
       </div>
-      <nav aria-label="Wizard steps" className="px-gutter-md pt-gutter-sm flex items-center justify-between gap-gutter-xs">
-        {STEPS.map((label, index) => {
-          const number = index + 1;
-          const allowed = number <= reached && step < 7 && number < 7 && (number !== 1 || canChangeCategory) && (number < 4 || Boolean(listing));
-          return (
-            <button
-              key={label}
-              type="button"
-              disabled={!allowed}
-              onClick={() => goTo(number)}
-              aria-current={number === step ? 'step' : undefined}
-              aria-label={`Step ${number}: ${label}`}
-              className={`flex-1 min-h-[32px] rounded-full font-label text-label-sm ${
-                number === step ? 'bg-light-primary text-light-on-primary' : number <= reached ? 'bg-light-primary-container text-light-on-primary-container' : 'bg-light-surface-container-low text-light-on-surface-variant'
-              }`}
-            >
-              {number}
-            </button>
-          );
-        })}
-      </nav>
 
-      <main className="flex-1 px-gutter-md pt-gutter-md pb-gutter-md flex flex-col gap-gutter-md">
-        {listing?.status === 'rejected' && listing.rejection && step < 7 && (
-          <div className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">
-            Not approved: {listing.rejection.note || listing.rejection.reasonCode}. Fix it and submit again.
+      <div className="w-full md:max-w-5xl md:mx-auto md:px-gutter-lg md:pt-gutter-xl md:pb-gutter-xl md:grid md:grid-cols-12 md:gap-gutter-xl md:items-start">
+        {/* Steps: a row of numbers on phones, a list on the left from tablet up */}
+        <nav aria-label="Steps" className="px-gutter-md pt-gutter-sm md:p-0 md:col-span-4 lg:col-span-3 md:sticky md:top-[96px]">
+          <div className="hidden md:flex flex-col gap-gutter-xs mb-gutter-md">
+            <h1 className="font-headline text-headline-md text-light-on-surface">{editId && !submittable ? 'Edit listing' : 'Post a listing'}</h1>
+            <span className="font-body text-body-sm text-light-on-surface-variant">{listing && step < 7 ? 'Draft saved' : 'Takes about five minutes'}</span>
           </div>
-        )}
-        {notices.map((notice) => (
-          <div key={notice} role="status" className="p-gutter-sm rounded bg-warning-container text-on-warning-container font-body text-body-sm">
-            {notice}
-          </div>
-        ))}
-
-        {step === 1 && (
-          <section className="flex flex-col gap-gutter-sm">
-            <h2 className="font-headline text-headline-md text-light-on-surface">What are you listing?</h2>
-            <div className="grid grid-cols-2 gap-gutter-sm">
-              {categories.map((item, index) => {
-                const on = item.key === form.categoryKey;
-                return index === 0 ? (
+          <ol className="flex md:flex-col items-center md:items-stretch justify-between gap-gutter-xs">
+            {STEPS.map((label, index) => {
+              const number = index + 1;
+              const allowed = number <= reached && step < 7 && number < 7 && (number !== 1 || canChangeCategory) && (number < 4 || Boolean(listing));
+              const current = number === step;
+              const done = number < reached || number < step;
+              return (
+                <li key={label} className="flex-1 md:flex-none">
                   <button
-                    key={item.key}
                     type="button"
-                    aria-pressed={on}
-                    onClick={() => set('categoryKey', item.key)}
-                    className={`col-span-2 p-gutter-md rounded-md text-left flex items-center justify-between border-2 ${
-                      on ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'
+                    disabled={!allowed}
+                    onClick={() => goTo(number)}
+                    aria-current={current ? 'step' : undefined}
+                    aria-label={`Step ${number}: ${label}`}
+                    className={`press w-full min-h-[32px] md:min-h-[40px] rounded-full md:rounded md:px-gutter-sm flex items-center justify-center md:justify-start gap-gutter-sm font-label text-label-sm md:text-label-md transition-colors duration-200 ${
+                      current
+                        ? 'bg-light-primary text-light-on-primary'
+                        : number <= reached
+                          ? 'bg-light-primary-container text-light-on-primary-container md:bg-transparent md:text-light-on-surface md:hover:bg-light-surface-container-low'
+                          : 'bg-light-surface-container-low text-light-on-surface-variant md:bg-transparent'
                     }`}
                   >
-                    <div className="flex flex-col">
-                      <span className="font-title text-title-md">{item.label}</span>
-                      <span className={`font-body text-body-sm ${on ? 'text-light-on-primary-container' : 'text-light-on-surface-variant'}`}>{CATEGORY_NOTES[item.key] ?? ''}</span>
-                    </div>
-                    {on && <Icon name="check_circle" className="text-[22px]" />}
+                    <span
+                      className={`md:w-6 md:h-6 md:rounded-full md:flex md:items-center md:justify-center md:shrink-0 ${current ? 'md:bg-light-on-primary/20' : done ? 'md:bg-light-primary-container md:text-light-on-primary-container' : 'md:border md:border-light-outline-variant'}`}
+                    >
+                      {done && !current ? <Icon name="check_circle" className="hidden md:inline text-[16px]" /> : null}
+                      <span className={done && !current ? 'md:hidden' : ''}>{number}</span>
+                    </span>
+                    <span className="hidden md:inline">{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+
+        <main
+          key={step}
+          className="page-enter flex-1 px-gutter-md pt-gutter-md pb-gutter-md md:p-gutter-lg md:col-span-8 lg:col-span-9 md:bg-light-surface-container-lowest md:border md:border-light-outline-variant md:rounded-md flex flex-col gap-gutter-md"
+        >
+          {listing?.status === 'rejected' && listing.rejection && step < 7 && (
+            <div className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">
+              Not approved: {listing.rejection.note || listing.rejection.reasonCode}. Fix it and submit again.
+            </div>
+          )}
+          {notices.map((notice) => (
+            <div key={notice} role="status" className="p-gutter-sm rounded bg-warning-container text-on-warning-container font-body text-body-sm animate-fade-in">
+              {notice}
+            </div>
+          ))}
+
+          {step === 1 && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-headline-md text-light-on-surface">What are you listing?</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">The next step asks only for the details that fit this type.</p>
+              {categories.length === 0 && !error ? (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm" aria-label="Loading types">
+                  {[0, 1, 2, 3, 4, 5].map((key) => (
+                    <span key={key} className="skeleton h-20 rounded-md" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm">
+                  {categories.map((item, index) => {
+                    const on = item.key === form.categoryKey;
+                    const info = typeCopy(item.key);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          setForm((current) =>
+                            current.categoryKey === item.key
+                              ? current
+                              : {
+                                  ...current,
+                                  categoryKey: item.key,
+                                  pricePeriod: item.pricing.default,
+                                },
+                          )
+                        }
+                        style={{ animationDelay: `${index * 30}ms` }}
+                        className={`press animate-fade-up ${index === 0 ? 'col-span-2 lg:col-span-1' : ''} p-gutter-sm md:p-gutter-md rounded-md text-left flex items-start gap-gutter-sm border transition-colors duration-150 ${
+                          on
+                            ? 'bg-light-primary text-light-on-primary border-light-primary shadow-card'
+                            : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant hover:border-light-primary'
+                        }`}
+                      >
+                        <Icon name={info.icon} className={`text-[22px] shrink-0 ${on ? '' : 'text-light-primary'}`} />
+                        <span className="flex flex-col min-w-0 flex-1">
+                          <span className="font-title text-label-lg md:text-title-md">{item.label}</span>
+                          <span className={`font-body text-body-sm ${on ? 'text-light-on-primary/85' : 'text-light-on-surface-variant'}`}>{info.note}</span>
+                        </span>
+                        {on && <Icon name="check_circle" className="text-[20px] shrink-0 animate-pop" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {step === 2 && (
+            <section className="flex flex-col gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <h2 className="font-headline text-headline-md text-light-on-surface">{copy.name} details and price</h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant">Fields marked optional can be left empty.</p>
+              </div>
+              <Labelled label="Listing title" hint={`${form.title.trim().length}/80`}>
+                <input type="text" value={form.title} maxLength={80} onChange={(e) => set('title', e.target.value)} placeholder={`e.g. ${copy.titleExample}`} className={`${field} px-gutter-md`} />
+              </Labelled>
+
+              {requiredFields.length > 0 && (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm">
+                  {requiredFields.map((item) => (
+                    <DetailInput key={item.key} field={item} value={form.details[item.key]} onChange={(value) => setDetail(item.key, value)} />
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-gutter-sm">
+                <Labelled label={pricing.label}>
+                  <input type="number" inputMode="decimal" min={0} placeholder="0" value={form.price} onChange={(e) => set('price', e.target.value)} className={field} />
+                </Labelled>
+                <Labelled label="Currency">
+                  <select value={form.currency} onChange={(e) => set('currency', e.target.value as Form['currency'])} className={`${field} px-gutter-xs`}>
+                    <option value="USD">USD ($)</option>
+                    <option value="LRD">LRD (L$)</option>
+                  </select>
+                </Labelled>
+                {pricing.periods.length > 1 ? (
+                  <Labelled label="Charged">
+                    <select value={form.pricePeriod} onChange={(e) => set('pricePeriod', e.target.value as PricePeriod)} className={`${field} px-gutter-xs`}>
+                      {pricing.periods.map((value) => (
+                        <option key={value} value={value}>
+                          {PERIOD_LABELS[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </Labelled>
+                ) : (
+                  <Labelled label="Charged">
+                    <input type="text" readOnly value={PERIOD_LABELS[pricing.periods[0]]} className={`${field} bg-light-surface-container-low text-light-on-surface-variant`} />
+                  </Labelled>
+                )}
+              </div>
+
+              {optionalFields.length > 0 && (
+                <fieldset className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <legend className="font-title text-title-md text-light-on-surface pt-gutter-sm">More details</legend>
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-gutter-sm">
+                    {optionalFields.map((item) => (
+                      <DetailInput key={item.key} field={item} value={form.details[item.key]} onChange={(value) => setDetail(item.key, value)} />
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              <Labelled label="Description" hint={`${form.description.trim().length}/2000`}>
+                <textarea
+                  rows={4}
+                  value={form.description}
+                  maxLength={2000}
+                  onChange={(e) => set('description', e.target.value)}
+                  placeholder={`e.g. ${copy.descriptionExample}`}
+                  className={`${field} p-gutter-sm`}
+                />
+              </Labelled>
+              <p className="font-body text-body-sm text-light-on-surface-variant">Do not write phone numbers or links here; they are removed. People reach you with the Call and WhatsApp buttons.</p>
+            </section>
+          )}
+
+          {step === 3 && <LocationStep form={form} set={set} />}
+
+          {step === 4 && listing && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-headline-md text-light-on-surface">Add 3 to 5 photos</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">{copy.photoTips} The first photo is the cover. Use real photos you took; AI-made or AI-edited photos are not accepted.</p>
+              <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-gutter-xs">
+                {photos.map((photo, index) => (
+                  <div key={photo.id} className="group relative h-24 md:h-28 rounded overflow-hidden border border-light-outline-variant bg-light-surface-container-high animate-scale-in">
+                    {photo.thumbUrl && <img src={photo.thumbUrl} alt={`Photo ${index + 1}`} className="w-full h-full object-cover" />}
+                    {index === 0 ? (
+                      <span className="absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm">Cover</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void makeCover(photo.id)}
+                        className="absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm"
+                      >
+                        Make cover
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void removeMedia(photo.id)}
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute top-1 right-1 w-7 h-7 rounded-full bg-light-surface-container-lowest/90 text-light-error flex items-center justify-center"
+                    >
+                      <Icon name="close" className="text-[16px]" />
+                    </button>
+                  </div>
+                ))}
+                {photos.length < 5 && (
+                  <label className="h-24 md:h-28 rounded border-2 border-dashed border-light-outline text-light-primary flex flex-col items-center justify-center gap-gutter-xs cursor-pointer hover:border-light-primary hover:bg-light-primary/5 transition-colors focus-within:ring-2 focus-within:ring-light-primary">
+                    <Icon name="add" className="text-[24px]" />
+                    <span className="font-label text-label-sm">Add photo</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/heic"
+                      multiple
+                      className="sr-only"
+                      disabled={Boolean(uploading)}
+                      onChange={(e) => void addFiles(e.target.files, 'photo').then(() => (e.target.value = ''))}
+                    />
+                  </label>
+                )}
+              </div>
+              {uploading && (
+                <div className="flex items-center gap-gutter-xs p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+                  <Icon name="progress_activity" className="text-light-primary text-[18px] animate-spin" />
+                  <span className="font-label text-label-sm text-light-on-surface truncate">Uploading {uploading}…</span>
+                </div>
+              )}
+              <div
+                className={`flex items-center justify-between p-gutter-sm rounded ${photos.length >= 3 ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant'}`}
+              >
+                <span className="font-label text-label-md">
+                  {photos.length} of 5 photos added
+                  {photos.length >= 3 ? '' : `, ${3 - photos.length} more needed`}
+                </span>
+              </div>
+              <div className="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                <div className="flex flex-col">
+                  <span className="font-label text-label-md text-light-on-surface">Walkthrough video (optional)</span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant">Up to 60 seconds. Needed later for a Verified badge.</span>
+                </div>
+                {video ? (
+                  <button
+                    type="button"
+                    onClick={() => void removeMedia(video.id)}
+                    className="min-h-[36px] px-gutter-sm rounded border border-light-outline font-label text-label-sm text-light-error shrink-0"
+                  >
+                    Remove video
                   </button>
                 ) : (
-                  <button
-                    key={item.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => set('categoryKey', item.key)}
-                    className={`min-h-[44px] p-gutter-sm rounded-md text-left font-title text-label-lg flex items-center justify-between ${
-                      on ? 'bg-light-primary text-light-on-primary border border-light-primary' : 'bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {on && <Icon name="check_circle" className="text-[18px]" />}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="flex flex-col gap-gutter-sm">
-            <h2 className="font-headline text-headline-md text-light-on-surface">{form.categoryKey === 'empty_single_room' ? 'Room details & price' : 'Details & price'}</h2>
-            <Labelled label="Listing title" hint={`${form.title.trim().length}/80`}>
-              <input type="text" value={form.title} maxLength={80} onChange={(e) => set('title', e.target.value)} placeholder="Clean empty room near Red Light" className={`${field} px-gutter-md`} />
-            </Labelled>
-            <div className="grid grid-cols-3 gap-gutter-sm">
-              <Labelled label="Price">
-                <input type="number" inputMode="decimal" min={0} value={form.price} onChange={(e) => set('price', e.target.value)} className={field} />
-              </Labelled>
-              <Labelled label="Currency">
-                <select value={form.currency} onChange={(e) => set('currency', e.target.value as Form['currency'])} className={`${field} px-gutter-xs`}>
-                  <option value="USD">USD ($)</option>
-                  <option value="LRD">LRD (L$)</option>
-                </select>
-              </Labelled>
-              <Labelled label="Period">
-                <select value={form.pricePeriod} onChange={(e) => set('pricePeriod', e.target.value as PricePeriod)} className={`${field} px-gutter-xs`}>
-                  {PERIODS.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </Labelled>
-            </div>
-            {fields.length > 0 && (
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                {fields.map((item) => (
-                  <DetailInput key={item.key} field={item} value={form.details[item.key]} onChange={(value) => setDetail(item.key, value)} />
-                ))}
+                  <label className="min-h-[36px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface inline-flex items-center cursor-pointer shrink-0">
+                    <Icon name="videocam" className="text-[16px] mr-gutter-xs" />
+                    Add video
+                    <input
+                      type="file"
+                      accept="video/mp4,video/quicktime,video/webm"
+                      className="sr-only"
+                      disabled={Boolean(uploading)}
+                      onChange={(e) => void addFiles(e.target.files, 'video').then(() => (e.target.value = ''))}
+                    />
+                  </label>
+                )}
               </div>
-            )}
-            <Labelled label="Description" hint={`${form.description.trim().length}/2000`}>
-              <textarea
-                rows={4}
-                value={form.description}
-                maxLength={2000}
-                onChange={(e) => set('description', e.target.value)}
-                placeholder="Freshly painted room in a fenced compound with well water and an LEC line. Five minutes from the main road."
-                className={`${field} p-gutter-sm`}
-              />
-            </Labelled>
-            <p className="font-body text-body-sm text-light-on-surface-variant">Do not write phone numbers or links: they are removed. Seekers reach you with the Call and WhatsApp buttons.</p>
-          </section>
-        )}
+            </section>
+          )}
 
-        {step === 3 && <LocationStep form={form} set={set} />}
-
-        {step === 4 && listing && (
-          <section className="flex flex-col gap-gutter-sm">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Upload 3–5 photographs</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">Recommended: 1) Inside the room, 2) Outside the building, 3) Bathroom or toilet. The first photo is the cover.</p>
-            <div className="grid grid-cols-3 gap-gutter-xs">
-              {photos.map((photo, index) => (
-                <div key={photo.id} className="relative h-24 rounded overflow-hidden border border-light-outline-variant bg-light-surface-container-high">
-                  {photo.thumbUrl && <img src={photo.thumbUrl} alt={`Photo ${index + 1}`} className="w-full h-full object-cover" />}
-                  {index === 0 ? (
-                    <span className="absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm">Cover</span>
-                  ) : (
-                    <button type="button" onClick={() => void makeCover(photo.id)} className="absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm">
-                      Make cover
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void removeMedia(photo.id)}
-                    aria-label={`Remove photo ${index + 1}`}
-                    className="absolute top-1 right-1 w-7 h-7 rounded-full bg-light-surface-container-lowest/90 text-light-error flex items-center justify-center"
-                  >
-                    <Icon name="close" className="text-[16px]" />
-                  </button>
-                </div>
-              ))}
-              {photos.length < 5 && (
-                <label className="h-24 rounded border-2 border-dashed border-light-outline text-light-primary flex flex-col items-center justify-center gap-gutter-xs cursor-pointer">
-                  <Icon name="add" className="text-[24px]" />
-                  <span className="font-label text-label-sm">Add photo</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple className="sr-only" disabled={Boolean(uploading)} onChange={(e) => void addFiles(e.target.files, 'photo').then(() => (e.target.value = ''))} />
-                </label>
-              )}
-            </div>
-            {uploading && (
-              <div className="flex items-center gap-gutter-xs p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
-                <Icon name="progress_activity" className="text-light-primary text-[18px] animate-spin" />
-                <span className="font-label text-label-sm text-light-on-surface truncate">Uploading {uploading}…</span>
+          {step === 5 && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-headline-md text-light-on-surface">How people reach you</h2>
+              <Labelled label="Phone number">
+                <input type="tel" value={user.phone} readOnly className={`${field} px-gutter-md font-mono text-mono-md bg-light-surface-container-low text-light-on-surface-variant`} />
+              </Labelled>
+              <Labelled label="WhatsApp number (if different)">
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  placeholder="Same as my phone"
+                  className={`${field} px-gutter-md font-mono text-mono-md`}
+                />
+              </Labelled>
+              <div className="p-gutter-sm rounded bg-success-container text-on-success-container flex items-center gap-gutter-xs">
+                <Icon name="verified_user" className="text-[18px] shrink-0" />
+                <span className="font-label text-label-md">Phone confirmed by SMS code for {user.phone}</span>
               </div>
-            )}
-            <div className={`flex items-center justify-between p-gutter-sm rounded ${photos.length >= 3 ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant'}`}>
-              <span className="font-label text-label-md">
-                {photos.length} of 5 photos uploaded{photos.length >= 3 ? ' (Minimum met)' : ` (need ${3 - photos.length} more)`}
+              <p className="font-body text-body-sm text-light-on-surface-variant">Your number shows only to signed-in people who tap Call or WhatsApp. It is never printed on the listing page.</p>
+            </section>
+          )}
+
+          {step === 6 && listing && <Preview listing={listing} form={form} fields={fields} phone={user.phone} categoryLabel={category?.label ?? listing.category.label} submittable={submittable} />}
+
+          {step === 7 && listing && (
+            <section className="md:border-0 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm animate-fade-up">
+              <span className="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
+                <Icon name="hourglass_top" className="text-[28px]" />
               </span>
+              <span className="px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-md">
+                {listing.status === 'queued' ? 'In line for review' : 'Pending review'}
+              </span>
+              <h2 className="font-headline text-headline-md text-light-on-surface">Listing sent for review</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {listing.status === 'queued'
+                  ? `Today's review places are full, so your listing is ${submittedLabel.toLowerCase() || 'in line for review'} and will be checked next. `
+                  : `MonKpa will review your ${photos.length} photos and details. `}
+                Once approved it goes live, and you confirm it is still available every 14 days.
+              </p>
+              <Link
+                to="/my-listings"
+                className="press w-full md:w-auto md:px-gutter-xl min-h-[44px] rounded hover:bg-light-primary-container bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-lg mt-gutter-xs"
+              >
+                View in My Listings
+              </Link>
+            </section>
+          )}
+
+          {error && (
+            <div role="alert" className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container flex items-center gap-gutter-xs animate-fade-up">
+              <Icon name="error" className="text-[18px] shrink-0" />
+              <span className="font-body text-body-sm">{error}</span>
             </div>
-            <div className="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-              <div className="flex flex-col">
-                <span className="font-label text-label-md text-light-on-surface">Walkthrough video (optional)</span>
-                <span className="font-body text-body-sm text-light-on-surface-variant">Up to 60 seconds. Needed later for a Verified badge.</span>
-              </div>
-              {video ? (
-                <button type="button" onClick={() => void removeMedia(video.id)} className="min-h-[36px] px-gutter-sm rounded border border-light-outline font-label text-label-sm text-light-error shrink-0">
-                  Remove video
-                </button>
-              ) : (
-                <label className="min-h-[36px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface inline-flex items-center cursor-pointer shrink-0">
-                  <Icon name="videocam" className="text-[16px] mr-gutter-xs" />
-                  Add video
-                  <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={Boolean(uploading)} onChange={(e) => void addFiles(e.target.files, 'video').then(() => (e.target.value = ''))} />
-                </label>
-              )}
+          )}
+
+          {step < 7 && (
+            <div className="hidden md:flex items-center justify-between gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+              <button
+                type="button"
+                disabled={step === 1 || (step === 2 && !canChangeCategory) || busy}
+                onClick={() => goTo(step - 1)}
+                className="press min-h-[44px] px-gutter-lg rounded border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low disabled:opacity-40 disabled:pointer-events-none"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={busy || Boolean(uploading)}
+                onClick={() => void next()}
+                className="press min-h-[44px] px-gutter-xl rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container hover:shadow-card transition disabled:opacity-60"
+              >
+                {busy ? 'Saving…' : step === 6 ? (submittable ? 'Submit for review' : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Continue'}
+              </button>
             </div>
-          </section>
-        )}
-
-        {step === 5 && (
-          <section className="flex flex-col gap-gutter-sm">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Owner contact details</h2>
-            <Labelled label="Phone number">
-              <input type="tel" value={user.phone} readOnly className={`${field} px-gutter-md font-mono text-mono-md bg-light-surface-container-low text-light-on-surface-variant`} />
-            </Labelled>
-            <Labelled label="WhatsApp number (if different)">
-              <input type="tel" inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="Same as my phone" className={`${field} px-gutter-md font-mono text-mono-md`} />
-            </Labelled>
-            <div className="p-gutter-sm rounded bg-success-container text-on-success-container flex items-center gap-gutter-xs">
-              <Icon name="verified_user" className="text-[18px] shrink-0" />
-              <span className="font-label text-label-md">Phone confirmed by SMS code for {user.phone}</span>
-            </div>
-            <p className="font-body text-body-sm text-light-on-surface-variant">Your number is shown only to signed-in seekers who tap Call or WhatsApp, never on the listing page.</p>
-          </section>
-        )}
-
-        {step === 6 && listing && <Preview listing={listing} form={form} fields={fields} phone={user.phone} categoryLabel={category?.label ?? listing.category.label} submittable={submittable} />}
-
-        {step === 7 && listing && (
-          <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm">
-            <span className="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
-              <Icon name="hourglass_top" className="text-[28px]" />
-            </span>
-            <span className="px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-md">
-              {listing.status === 'queued' ? 'In line for review' : 'Pending Review'}
-            </span>
-            <h2 className="font-headline text-headline-md text-light-on-surface">Listing submitted!</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">
-              {listing.status === 'queued'
-                ? `Today's review places are full, so your listing is ${submittedLabel.toLowerCase() || 'in line for review'} and will be checked next. `
-                : `MonKpa will review your ${photos.length} photos and details. `}
-              Once approved it goes live, and you confirm it is still available every 14 days.
-            </p>
-            <Link to="/my-listings" className="w-full min-h-[44px] rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-lg mt-gutter-xs">
-              View in My Listings
-            </Link>
-          </section>
-        )}
-
-        {error && (
-          <div role="alert" className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container flex items-center gap-gutter-xs">
-            <Icon name="error" className="text-[18px] shrink-0" />
-            <span className="font-body text-body-sm">{error}</span>
-          </div>
-        )}
-      </main>
+          )}
+        </main>
+      </div>
 
       {step < 7 && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <div className="md:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
           <button
             type="button"
             disabled={step === 1 || (step === 2 && !canChangeCategory) || busy}
             onClick={() => goTo(step - 1)}
-            className="min-h-[44px] px-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-label text-label-lg disabled:opacity-50"
+            className="press min-h-[44px] px-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-label text-label-lg disabled:opacity-50"
           >
             Back
           </button>
-          <button type="button" disabled={busy || Boolean(uploading)} onClick={() => void next()} className="flex-1 min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg disabled:opacity-60">
-            {busy ? 'Saving…' : step === 6 ? (submittable ? 'Submit for review' : 'Done') : step === 3 && !listing ? 'Save draft & add photos' : 'Next step'}
+          <button
+            type="button"
+            disabled={busy || Boolean(uploading)}
+            onClick={() => void next()}
+            className="press flex-1 min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg disabled:opacity-60"
+          >
+            {busy ? 'Saving…' : step === 6 ? (submittable ? 'Submit for review' : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Next step'}
           </button>
         </div>
       )}
@@ -627,9 +803,9 @@ const ADVANCE_CHOICES = [0, 1, 2, 3, 6, 12];
 
 /** One category field, drawn from its type (REQ-CAT-001). */
 function DetailInput({ field: item, value, onChange }: { field: CategoryField; value: DetailValue | undefined; onChange: (value: DetailValue) => void }) {
-  const label = `${item.label}${item.required ? '' : ' (optional)'}`;
-  const wide = item.type === 'text' || item.key === 'advanceMonths';
-  const wrap = (child: ReactNode) => <div className={wide ? 'col-span-2' : ''}>{child}</div>;
+  const label = `${item.label}${UNITS[item.key] ? ` (${UNITS[item.key]})` : ''}${item.required ? '' : ' (optional)'}`;
+  const wide = item.type === 'text';
+  const wrap = (child: ReactNode) => <div className={wide ? 'col-span-2 lg:col-span-3' : ''}>{child}</div>;
   if (item.type === 'select') {
     return wrap(
       <Labelled label={label}>
@@ -645,7 +821,7 @@ function DetailInput({ field: item, value, onChange }: { field: CategoryField; v
     );
   }
   if (item.type === 'boolean') {
-    const yes = item.key === 'hasFence' ? 'Yes (gated)' : item.key === 'furnished' ? 'Furnished' : 'Yes';
+    const yes = item.key === 'hasFence' ? 'Yes, fenced' : item.key === 'furnished' ? 'Furnished' : 'Yes';
     const no = item.key === 'hasFence' ? 'No' : item.key === 'furnished' ? 'Unfurnished' : 'No';
     return wrap(
       <Labelled label={label}>
@@ -679,6 +855,7 @@ function DetailInput({ field: item, value, onChange }: { field: CategoryField; v
           inputMode="numeric"
           min={item.min}
           max={item.max}
+          placeholder={PLACEHOLDERS[item.key]}
           value={typeof value === 'number' ? value : ''}
           onChange={(e) => onChange(e.target.value === '' ? null : Math.trunc(Number(e.target.value)))}
           className={field}
@@ -688,7 +865,14 @@ function DetailInput({ field: item, value, onChange }: { field: CategoryField; v
   }
   return wrap(
     <Labelled label={label}>
-      <input type="text" maxLength={item.maxLength} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} className={`${field} px-gutter-md`} />
+      <input
+        type="text"
+        maxLength={item.maxLength}
+        placeholder={PLACEHOLDERS[item.key]}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${field} px-gutter-md`}
+      />
     </Labelled>,
   );
 }
@@ -702,17 +886,35 @@ function LocationStep({ form, set }: { form: Form; set: <K extends keyof Form>(k
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState('');
   const userMoved = useRef(false);
+  const pilot = usePilot();
 
   useEffect(() => {
-    getCounties().then(setCounties).catch(() => setNote('Counties could not load.'));
+    getCounties()
+      .then(setCounties)
+      .catch(() => setNote('Counties could not load.'));
   }, []);
+  // During the pilot every listing is in the pilot county, so it is chosen for the lister.
+  useEffect(() => {
+    if (pilot && form.countyId !== pilot.id) {
+      set('countyId', pilot.id);
+      set('districtId', '');
+      set('communityId', '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pilot]);
   useEffect(() => {
     setDistricts([]);
-    if (form.countyId) getDistricts(form.countyId).then(setDistricts).catch(() => undefined);
+    if (form.countyId)
+      getDistricts(form.countyId)
+        .then(setDistricts)
+        .catch(() => undefined);
   }, [form.countyId]);
   useEffect(() => {
     setCommunities([]);
-    if (form.districtId) getCommunities(form.districtId).then(setCommunities).catch(() => undefined);
+    if (form.districtId)
+      getCommunities(form.districtId)
+        .then(setCommunities)
+        .catch(() => undefined);
   }, [form.districtId]);
 
   // Until the lister places it, the pin follows the most precise place chosen.
@@ -757,8 +959,18 @@ function LocationStep({ form, set }: { form: Form; set: <K extends keyof Form>(k
 
   return (
     <section className="flex flex-col gap-gutter-sm">
-      <h2 className="font-headline text-headline-md text-light-on-surface">Where is the property?</h2>
-      <Labelled label="County (All 15 counties of Liberia)">
+      <h2 className="font-headline text-headline-md text-light-on-surface">Where is it?</h2>
+      {pilot ? (
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant">County</span>
+          <div className="min-h-[44px] px-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-xs font-body text-body-md text-light-on-surface">
+            <Icon name="location_on" className="text-light-primary text-[18px]" />
+            {pilot.name} County
+          </div>
+          <p className="font-body text-body-sm text-light-on-surface-variant">MonKpa is starting in {pilot.name} County. Other counties will open later.</p>
+        </div>
+      ) : (
+      <Labelled label="County">
         <select
           value={form.countyId}
           onChange={(e) => {
@@ -776,6 +988,7 @@ function LocationStep({ form, set }: { form: Form; set: <K extends keyof Form>(k
           ))}
         </select>
       </Labelled>
+      )}
       <Labelled label="District">
         <select
           value={form.districtId}
@@ -794,31 +1007,50 @@ function LocationStep({ form, set }: { form: Form; set: <K extends keyof Form>(k
           ))}
         </select>
       </Labelled>
-      <Labelled label={needsCommunity ? 'Community' : 'Community (none listed for this district yet)'}>
-        <select value={form.communityId} disabled={!needsCommunity} onChange={(e) => set('communityId', e.target.value)} className={field}>
-          <option value="">{needsCommunity ? 'Choose community…' : '—'}</option>
-          {communities.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </Labelled>
+      <CommunityPicker
+        districtId={form.districtId}
+        communities={communities}
+        value={form.communityId}
+        disabled={!form.districtId}
+        label={needsCommunity || !form.districtId ? 'Community' : 'Community (optional)'}
+        placeholder={form.districtId ? 'Type to search, or add yours' : 'Choose a district first'}
+        onChange={(id) => set('communityId', id)}
+        onAdded={(item) => setCommunities((current) => (current.some((c) => c.id === item.id) ? current : [...current, item].sort((x, y) => x.name.localeCompare(y.name))))}
+      />
+      {form.districtId && communities.length === 0 && (
+        <p className="font-body text-body-sm text-light-on-surface-variant animate-fade-in">
+          No communities are listed for this district yet. Type yours to add it, or leave it empty and the listing will show under the district.
+        </p>
+      )}
       <div className="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-sm">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="font-body text-body-sm text-light-on-surface">Map pin{centre && !userMoved.current ? `: ${centre.name} area` : ''}</span>
-            <span className={`inline-flex self-start px-gutter-sm py-0.5 rounded-sm font-label text-label-sm ${pinSet ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'}`}>
+            <span className="font-body text-body-sm text-light-on-surface">
+              Map pin
+              {centre && !userMoved.current ? `: ${centre.name} area` : ''}
+            </span>
+            <span
+              className={`inline-flex self-start px-gutter-sm py-0.5 rounded-sm font-label text-label-sm ${pinSet ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'}`}
+            >
               {pinSet ? `Pin set (${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'})` : 'Pin not set'}
             </span>
           </div>
-          <button type="button" onClick={() => setAdjust((value) => !value)} className="min-h-[36px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface shrink-0">
+          <button
+            type="button"
+            onClick={() => setAdjust((value) => !value)}
+            className="min-h-[36px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface shrink-0"
+          >
             Adjust pin
           </button>
         </div>
         {adjust && (
           <div className="flex flex-col gap-gutter-sm">
-            <button type="button" onClick={useMyLocation} disabled={locating} className="min-h-[40px] rounded bg-light-primary text-light-on-primary font-label text-label-md inline-flex items-center justify-center gap-gutter-xs disabled:opacity-60">
+            <button
+              type="button"
+              onClick={useMyLocation}
+              disabled={locating}
+              className="min-h-[40px] rounded bg-light-primary text-light-on-primary font-label text-label-md inline-flex items-center justify-center gap-gutter-xs disabled:opacity-60"
+            >
               <Icon name="pin_drop" className="text-[18px]" />
               {locating ? 'Finding you…' : 'Use my location (stand at the property)'}
             </button>
@@ -851,22 +1083,30 @@ function LocationStep({ form, set }: { form: Form; set: <K extends keyof Form>(k
           </div>
         )}
         <span className="font-body text-body-sm text-light-on-surface-variant">
-          {note || 'Seekers see room pins within about 200 m, never the exact door. The pin must be inside the county you chose.'}
+          {note || 'People see the pin within about 200 m, never the exact door. The pin must be inside the county you chose.'}
         </span>
       </div>
     </section>
   );
 }
 
-function Preview({ listing, form, fields, phone, categoryLabel, submittable }: { listing: OwnerListing; form: Form; fields: CategoryField[]; phone: string; categoryLabel: string; submittable: boolean }) {
+function Preview({
+  listing,
+  form,
+  fields,
+  phone,
+  categoryLabel,
+  submittable,
+}: {
+  listing: OwnerListing;
+  form: Form;
+  fields: CategoryField[];
+  phone: string;
+  categoryLabel: string;
+  submittable: boolean;
+}) {
   const photos = listing.media.filter((item) => item.kind === 'photo');
-  const describe = (item: CategoryField, value: DetailValue | undefined) => {
-    if (value === undefined || value === null || value === '') return null;
-    if (item.type === 'select') return item.options?.find((option) => option.value === value)?.label ?? String(value);
-    if (item.type === 'boolean') return item.key === 'furnished' ? (value ? 'Furnished' : 'Unfurnished') : value ? 'Yes' : 'No';
-    if (item.key === 'advanceMonths') return value === 0 ? 'None' : `${value} month${value === 1 ? '' : 's'}`;
-    return String(value);
-  };
+  const describe = describeDetail;
   const place = [listing.community?.name, listing.district?.name].filter(Boolean).join(', ');
   return (
     <section className="flex flex-col gap-gutter-sm">
@@ -875,9 +1115,7 @@ function Preview({ listing, form, fields, phone, categoryLabel, submittable }: {
         <div className="relative h-44 bg-light-surface-container-high">
           {photos[0]?.thumbUrl && <img src={photos[0].thumbUrl} alt="Listing preview" className="h-44 w-full object-cover" />}
           <span className="absolute top-2 left-2 px-gutter-sm py-0.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm">{categoryLabel}</span>
-          <span className="absolute bottom-2 right-2 px-gutter-sm py-0.5 rounded-sm bg-light-inverse-surface text-light-inverse-on-surface font-label text-label-sm">
-            {photos.length} photos
-          </span>
+          <span className="absolute bottom-2 right-2 px-gutter-sm py-0.5 rounded-sm bg-light-inverse-surface text-light-inverse-on-surface font-label text-label-sm">{photos.length} photos</span>
         </div>
         <div className="p-gutter-md flex flex-col gap-gutter-xs">
           <span className="font-headline text-headline-md text-light-primary tabular-nums">{priceLabel(Math.round(Number(form.price) * 100), form.currency, form.pricePeriod)}</span>
@@ -899,13 +1137,13 @@ function Preview({ listing, form, fields, phone, categoryLabel, submittable }: {
           <p className="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs border-t border-light-outline-variant whitespace-pre-line">{listing.description}</p>
           <div className="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between">
             <span className="font-mono text-mono-md text-light-on-surface">{phone}</span>
-            <span className="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">OTP verified</span>
+            <span className="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">Phone confirmed</span>
           </div>
         </div>
       </div>
       <div className="p-gutter-sm rounded bg-warning-container text-on-warning-container flex items-start gap-gutter-xs">
         <Icon name="shield" className="text-[18px] shrink-0 mt-0.5" />
-        <span className="font-body text-body-sm">Never pay before you see the room and meet the owner. MonKpa never asks you to send money.</span>
+        <span className="font-body text-body-sm">Never pay before you see the place and meet the owner. MonKpa never asks you to send money.</span>
       </div>
       <div className="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-body text-body-sm">
         {submittable ? 'Every new listing goes to MonKpa review before publishing.' : 'Changes to price, location or photos go back to MonKpa review before they show.'}

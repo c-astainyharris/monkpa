@@ -49,7 +49,9 @@ export function SignInSteps({ flow, compact = false }: { flow: Flow; compact?: b
         <label className="flex flex-col gap-gutter-xs" htmlFor={`${ids}-phone`}>
           <span className="font-label text-label-md text-light-on-surface">{compact ? 'Phone number' : 'Liberian mobile number'}</span>
           <div className="flex items-center gap-gutter-xs">
-            <span className={`${height} px-gutter-md rounded bg-light-surface-container-low border border-light-outline flex items-center font-mono text-mono-md text-light-on-surface shrink-0`}>+231</span>
+            <span className={`${height} px-gutter-md rounded bg-light-surface-container-low border border-light-outline flex items-center font-mono text-mono-md text-light-on-surface shrink-0`}>
+              +231
+            </span>
             <input
               id={`${ids}-phone`}
               type="tel"
@@ -65,13 +67,7 @@ export function SignInSteps({ flow, compact = false }: { flow: Flow; compact?: b
           <span className="font-body text-body-sm text-light-on-surface-variant">Lonestar Cell MTN or Orange Liberia. You can type 0770 123 456.</span>
         </label>
         <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={flow.adult}
-            onChange={(e) => flow.setAdult(e.target.checked)}
-            required
-            className="rounded border-light-outline text-light-primary focus:ring-light-primary"
-          />
+          <input type="checkbox" checked={flow.adult} onChange={(e) => flow.setAdult(e.target.checked)} required className="rounded border-light-outline text-light-primary focus:ring-light-primary" />
           <span className="font-body text-body-md text-light-on-surface">I am 18 or older</span>
         </label>
         {errorBox}
@@ -158,9 +154,7 @@ export function SignInSteps({ flow, compact = false }: { flow: Flow; compact?: b
   return (
     <div className="flex flex-col gap-gutter-md">
       <div className="flex items-center gap-gutter-md">
-        <span className="w-16 h-16 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-headline text-headline-md">
-          {initials(flow.name)}
-        </span>
+        <span className="w-16 h-16 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-headline text-headline-md">{initials(flow.name)}</span>
         <span className="font-body text-body-sm text-light-on-surface-variant">Your name shows on your listings and when you contact an owner.</span>
       </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
@@ -212,8 +206,8 @@ export function SignIn() {
   if (user && flow.step !== 'profile') return <Navigate to={user.needsProfile ? '/account' : next} replace />;
 
   return (
-    <div className="min-h-screen flex flex-col max-w-[430px] mx-auto bg-light-surface">
-      <header className="px-gutter-md py-gutter-md flex items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest">
+    <div className="min-h-screen flex flex-col max-w-[430px] md:max-w-none mx-auto bg-light-surface">
+      <header className="px-gutter-md md:px-gutter-lg py-gutter-md flex items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest">
         <Link to="/" className="flex items-center gap-gutter-sm">
           <span className="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
             <Icon name="home_pin" className="text-[20px]" />
@@ -224,14 +218,29 @@ export function SignIn() {
           Back to home
         </Link>
       </header>
-      <main className="flex-1 px-gutter-md py-gutter-xl flex flex-col justify-center gap-gutter-lg">
-        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+      <main className="flex-1 w-full md:max-w-5xl md:mx-auto px-gutter-md md:px-gutter-lg py-gutter-xl flex flex-col md:grid md:grid-cols-2 md:items-center justify-center gap-gutter-lg md:gap-section">
+        <aside className="hidden md:flex flex-col gap-gutter-md animate-fade-up">
+          <h2 className="font-headline text-headline-lg text-light-on-surface">Find a place and call the owner yourself.</h2>
+          <ul className="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-variant">
+            <li className="flex items-start gap-gutter-sm">
+              <Icon name="check_circle" className="text-light-secondary text-[20px] shrink-0" />
+              Searching and contacting owners is free.
+            </li>
+            <li className="flex items-start gap-gutter-sm">
+              <Icon name="check_circle" className="text-light-secondary text-[20px] shrink-0" />
+              Your phone number is your account. No password to remember.
+            </li>
+            <li className="flex items-start gap-gutter-sm">
+              <Icon name="check_circle" className="text-light-secondary text-[20px] shrink-0" />
+              Owner numbers are shown only to signed-in people, which keeps them safe from spam.
+            </li>
+          </ul>
+        </aside>
+        <section className="animate-scale-in bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg md:p-gutter-xl md:shadow-card flex flex-col gap-gutter-md">
           {flow.step === 'phone' && (
             <div className="flex flex-col gap-gutter-xs">
               <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Sign in with your phone</h1>
-              <p className="font-body text-body-md text-light-on-surface-variant">
-                No password needed. We use a 6-digit SMS code to keep owner phone numbers safe from scrapers. New here? The same steps create your account.
-              </p>
+              <p className="font-body text-body-md text-light-on-surface-variant">No password needed. We send a 6-digit code by SMS. New here? The same steps create your account.</p>
             </div>
           )}
           {flow.step === 'code' && flow.sent && (
@@ -240,7 +249,7 @@ export function SignIn() {
                 <Icon name={flow.sent.channel === 'whatsapp' ? 'chat' : 'sms'} className="text-[14px]" />
                 <span>{flow.sent.channel === 'whatsapp' ? 'WhatsApp code sent' : 'SMS sent'}</span>
               </span>
-              <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Enter 6-digit code</h1>
+              <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Enter the 6-digit code</h1>
               <p className="font-body text-body-md text-light-on-surface-variant">
                 Sent to <span className="font-mono text-mono-md text-light-on-surface">{flow.sent.to}</span>. It works for 5 minutes.
               </p>
@@ -249,7 +258,7 @@ export function SignIn() {
           {flow.step === 'profile' && (
             <div className="flex flex-col gap-gutter-xs">
               <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">Complete your profile</h1>
-              <p className="font-body text-body-md text-light-on-surface-variant">Tell owners or room seekers who you are. You can update this anytime.</p>
+              <p className="font-body text-body-md text-light-on-surface-variant">Tell people who you are. You can change this at any time.</p>
             </div>
           )}
           <SignInSteps flow={flow} />

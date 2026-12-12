@@ -116,3 +116,21 @@ Stage 1 is complete when:
 The current schema/API is not yet aligned with the specification's full data model. Before connecting more UI, Stage 2 must assess and plan migrations for: permissions and role-permission relations; OTP challenges and rotating sessions; aliases and geospatial location data; category field schemas and freshness settings; listing county/district/slug/attributes and full status history; confirmation tokens and availability requests; verification events; listing views; moderation actions/case priority; exchange rates; immutable audit metadata/hash; idempotency keys; outbox and notifications; and required indexes/hand-written MySQL SQL.
 
 Do not replace the current database schema wholesale. Reconcile it against existing migrations and seeded data, then add reviewed, forward-only migrations.
+
+
+## Desktop and tablet layouts (December 2026)
+
+The mockups cover phones only. From 768 px the screens use a desktop layout built from the same tokens (colours, type scale, spacing, radius) rather than a stretched phone column:
+
+| Screen | Phone (mockup) | Tablet and desktop |
+|---|---|---|
+| All | Header, bottom tab bar | Top navigation with Home, Find a place, Saved, Safety, Post a listing; site footer |
+| Home | Single column | Hero with search row and Empty rooms card, five type tiles, four-column communities, three-column listings |
+| Search | Filters open on tap | Filter sidebar (1024 px and up), type chips, two or three result columns |
+| Listing | Sticky Call/WhatsApp bar | Photos and details on the left, sticky price, owner and contact card on the right |
+| Location | Stacked selects | Search and step-by-step selects on the left, chosen place and button on the right |
+| Post a listing | Numbered step row, fixed bottom buttons | Step list on the left, form card with Back and Continue |
+| Sign in | Single card | Short explanation beside the sign-in card |
+| Saved, My listings, Account, Safety | Single column | Centred content; My listings in a card grid |
+
+The posting form and listing page take their wording, fields, price label and periods from the listing type (`apps/web/src/ui/listingTypes.ts` and the category registry) instead of room wording.
