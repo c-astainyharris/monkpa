@@ -1,9 +1,11 @@
 import { authConfig } from './config.js';
+import { sendSms, smsMode } from '../notify/providers.js';
 
 /**
- * Delivery of sign-in codes. The spec's provider is Orange Liberia's SMS API, with WhatsApp as
- * a fallback after 30 seconds. Only the development `console` sender exists so far: it prints
- * the code to the API terminal. A real provider is added by implementing CodeSender.
+ * Delivery of sign-in codes. OTP_MODE=sms sends them through Orange Liberia's SMS API
+ * (SMS_PROVIDER=orange, REQ-NOT-001); OTP_MODE=console prints them in the API terminal for
+ * development. Codes go straight out (no queue, no quiet hours, not counted in the daily cap).
+ * WhatsApp delivery is not connected yet, so a WhatsApp request is sent by SMS.
  */
 export type Channel = 'sms' | 'whatsapp';
 
@@ -19,14 +21,26 @@ class ConsoleSender implements CodeSender {
 
 class UnconfiguredSender implements CodeSender {
   async send(): Promise<void> {
-    throw new Error('OTP_MODE=sms but no SMS provider is configured yet.');
+    throw new Error('OTP_MODE=sms needs SMS_PROVIDER=orange with the ORANGE_* settings.');
+  }
+}
+
+/** Orange SMS, with one quick retry: a code is useless if it arrives late. */
+class OrangeCodeSender implements CodeSender {
+  async send(phoneE164: string, code: string) {
+    try {
+      await sendSms(phoneE164, codeMessage(code));
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sendSms(phoneE164, codeMessage(code));
+    }
   }
 }
 
 let sender: CodeSender | null = null;
 
 export function codeSender(): CodeSender {
-  if (!sender) sender = authConfig().otpMode === 'console' ? new ConsoleSender() : new UnconfiguredSender();
+  if (!sender) sender = authConfig().otpMode === 'console' ? new ConsoleSender() : smsMode() === 'orange' ? new OrangeCodeSender() : new UnconfiguredSender();
   return sender;
 }
 

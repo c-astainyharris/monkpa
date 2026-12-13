@@ -1,5 +1,6 @@
 import { aiMarkMessage, findAiMarks } from '../media/aiMarks.js';
 import { randomUUID } from 'node:crypto';
+import { refuseRestricted } from '../cases/users.js';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router, type Response } from 'express';
@@ -78,7 +79,9 @@ const ownerInclude = {
   media: { orderBy: { sortOrder: 'asc' as const } },
 } satisfies Prisma.ListingInclude;
 
-type OwnedListing = Prisma.ListingGetPayload<{ include: typeof ownerInclude }>;
+/** A listing as loaded for its owner (with category, places and media). */
+export type OwnedListing = Prisma.ListingGetPayload<{ include: typeof ownerInclude }>;
+export { ownerInclude };
 
 /** A listing as its owner sees it: exact pin, every status, fields to edit, version for If-Match. */
 function toOwnerListing(listing: OwnedListing, rejection: { reasonCode: string | null; note: string | null; occurredAt: Date } | null = null) {
@@ -130,10 +133,124 @@ export async function recordStatus(
   await tx.listingStatusHistory.create({ data: { ...data, note: data.note ?? null } });
 }
 
+/**
+ * Submit for review: the checks (status, pin, photos, required fields, the owner's cap), risk
+ * flags, the daily review cap, and the move with its status history. Returns the new status, or
+ * undefined after sending the problem. A field agent's hand-over passes the owner, whose cap
+ * counts, and extra work done in the same transaction (REQ field agents).
+ */
+export async function submitForReview(
+  prisma: PrismaClient,
+  res: Response,
+  listing: OwnedListing,
+  userId: string,
+  handover?: { ownerId: string; inTransaction: (tx: Tx) => Promise<void> },
+): Promise<ListingStatus | undefined> {
+  if (listing.status !== ListingStatus.draft && listing.status !== ListingStatus.rejected) {
+    return void sendProblem(res, 409, 'invalid_transition', `A ${listing.status} listing cannot be submitted.`);
+  }
+
+  // REQ-LOC-001: the pin must still be inside the county when the listing is submitted.
+  const pin = checkPinInCounty(listing.county.name, Number(listing.lat), Number(listing.lng));
+  if (!pin.ok) {
+    return void sendProblem(res, 422, 'location.pin_outside_county', `The map pin is outside ${listing.county.name} County. Move it before you submit.`, {
+      errors: [{ field: 'lat', code: 'location.pin_outside_county', message: 'Move the pin inside the chosen county.' }],
+    });
+  }
+
+  const [photoMin, photoMax, listerCap, dailyCap] = await Promise.all([
+    getNumberSetting(prisma, 'listing.photos.min'),
+    getNumberSetting(prisma, 'listing.photos.max'),
+    getNumberSetting(prisma, 'listing.per_lister_cap'),
+    getNumberSetting(prisma, 'listing.new_per_day_cap'),
+  ]);
+  const photos = listing.media.filter((item) => item.kind === 'photo');
+  if (photos.length < photoMin) {
+    return void sendProblem(res, 422, 'photos.min', `Add at least ${photoMin} photos before you submit.`, {
+      errors: [{ field: 'media', code: 'photos.min', message: `Minimum ${photoMin} photos; this listing has ${photos.length}.` }],
+    });
+  }
+  if (photos.length > photoMax) {
+    return void sendProblem(res, 422, 'photos.max', `A listing can have at most ${photoMax} photos.`, {
+      errors: [{ field: 'media', code: 'photos.max', message: `Maximum ${photoMax} photos; this listing has ${photos.length}.` }],
+    });
+  }
+
+  // REQ-CAT-001: the category's required fields, each named.
+  const missing = missingRequired(parseFields(listing.category.fields), listing as unknown as Record<string, unknown>);
+  if (missing.length) {
+    return void sendProblem(res, 422, 'validation_failed', `Add the missing details: ${missing.map((item) => item.message.replace(' is required for this category.', '')).join(', ')}.`, {
+      errors: missing,
+    });
+  }
+
+  // The cap is the owner's: for a listing made for an owner, the owner's other listings count.
+  const ownerId = handover?.ownerId ?? userId;
+  const otherLive = await prisma.listing.count({
+    where: { ownerId, deletedAt: null, id: { not: listing.id }, status: { in: LIVE_OR_WAITING } },
+  });
+  if (otherLive >= listerCap) {
+    return void sendProblem(res, 422, 'listing.lister_cap', handover ? `This owner already has ${listerCap} listings live or in review.` : `You can have ${listerCap} listings live or in review at a time.`, {
+      errors: [{ field: 'status', code: 'listing.lister_cap', message: 'Close or mark one listing as rented first.' }],
+    });
+  }
+
+  // Risk flags for the review queue; none of them blocks the submission.
+  const flags = new Set<string>(Array.isArray(listing.riskFlags) ? (listing.riskFlags as string[]) : []);
+  const hashes = photos.map((item) => item.phash).filter(isPhash);
+  if (hashes.length) {
+    const others = await prisma.listingMedia.findMany({
+      where: { kind: 'photo', phash: { not: null }, listing: { ownerId: { notIn: [userId, ownerId] }, deletedAt: null, status: { in: PUBLIC } } },
+      select: { phash: true },
+    });
+    if (others.some((other) => isPhash(other.phash) && hashes.some((hash) => hamming(hash, other.phash!) <= SAME_PHOTO_DISTANCE))) {
+      flags.add('duplicate_image');
+    }
+  }
+  if (hasScamPhrase(`${listing.title}\n${listing.description ?? ''}`)) flags.add('scam_phrase');
+
+  // The daily review cap applies to new listings (draft → pending); resubmissions skip it.
+  let toStatus: ListingStatus = ListingStatus.pending;
+  if (listing.status === ListingStatus.draft) {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const enteredReviewToday = await prisma.listingStatusHistory.count({
+      where: { toStatus: ListingStatus.pending, fromStatus: { in: [ListingStatus.draft, ListingStatus.queued] }, occurredAt: { gte: startOfDay } },
+    });
+    if (enteredReviewToday >= dailyCap) toStatus = ListingStatus.queued;
+  }
+
+  const fromStatus = listing.status;
+  const requestId = String(res.locals.requestId ?? randomUUID());
+  const moved = await prisma.$transaction(async (tx) => {
+    // Guarded update: only one of two concurrent submits can move the listing.
+    const result = await tx.listing.updateMany({
+      where: { id: listing.id, ownerId: userId, status: fromStatus },
+      data: { status: toStatus, version: { increment: 1 }, riskFlags: flags.size ? [...flags] : Prisma.DbNull, ...(handover ? { ownerId: handover.ownerId } : {}) },
+    });
+    if (result.count !== 1) return false;
+    await recordStatus(tx, {
+      listingId: listing.id,
+      fromStatus,
+      toStatus,
+      actorId: userId,
+      reasonCode: handover ? 'submitted_for_owner' : fromStatus === ListingStatus.rejected ? 'resubmitted' : 'submitted',
+      requestId,
+    });
+    if (handover) await handover.inTransaction(tx);
+    return true;
+  });
+  if (!moved) return void sendProblem(res, 409, 'invalid_transition', 'This listing changed while you were submitting. Reload and try again.');
+  return toStatus;
+
+}
+
 /** REQ-LST-001 owner routes and REQ-MED-001 media routes. All need a signed-in user. */
 export function listingRoutes(prisma: PrismaClient) {
   const router = Router();
   const authed = requireUser(prisma);
+  // Reports and users admin: a restricted account cannot do these.
+  const restricted = refuseRestricted(prisma);
   const media = mediaConfig();
 
   const requestIdOf = (res: Response) => String(res.locals.requestId ?? randomUUID());
@@ -187,6 +304,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.post(
     '/listings',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const body = createSchema.parse(req.body);
@@ -248,6 +366,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.patch(
     '/listings/:id',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const listing = await loadOwned(String(req.params.id), userId);
@@ -354,103 +473,13 @@ export function listingRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/submit',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const listing = await loadOwned(String(req.params.id), userId);
       if (!listing) return sendProblem(res, 404, 'not_found', 'Listing not found.');
-      if (listing.status !== ListingStatus.draft && listing.status !== ListingStatus.rejected) {
-        return sendProblem(res, 409, 'invalid_transition', `A ${listing.status} listing cannot be submitted.`);
-      }
-
-      // REQ-LOC-001: the pin must still be inside the county when the listing is submitted.
-      const pin = checkPinInCounty(listing.county.name, Number(listing.lat), Number(listing.lng));
-      if (!pin.ok) {
-        return sendProblem(res, 422, 'location.pin_outside_county', `The map pin is outside ${listing.county.name} County. Move it before you submit.`, {
-          errors: [{ field: 'lat', code: 'location.pin_outside_county', message: 'Move the pin inside the chosen county.' }],
-        });
-      }
-
-      const [photoMin, photoMax, listerCap, dailyCap] = await Promise.all([
-        getNumberSetting(prisma, 'listing.photos.min'),
-        getNumberSetting(prisma, 'listing.photos.max'),
-        getNumberSetting(prisma, 'listing.per_lister_cap'),
-        getNumberSetting(prisma, 'listing.new_per_day_cap'),
-      ]);
-      const photos = listing.media.filter((item) => item.kind === 'photo');
-      if (photos.length < photoMin) {
-        return sendProblem(res, 422, 'photos.min', `Add at least ${photoMin} photos before you submit.`, {
-          errors: [{ field: 'media', code: 'photos.min', message: `Minimum ${photoMin} photos; this listing has ${photos.length}.` }],
-        });
-      }
-      if (photos.length > photoMax) {
-        return sendProblem(res, 422, 'photos.max', `A listing can have at most ${photoMax} photos.`, {
-          errors: [{ field: 'media', code: 'photos.max', message: `Maximum ${photoMax} photos; this listing has ${photos.length}.` }],
-        });
-      }
-
-      // REQ-CAT-001: the category's required fields, each named.
-      const missing = missingRequired(parseFields(listing.category.fields), listing as unknown as Record<string, unknown>);
-      if (missing.length) {
-        return sendProblem(res, 422, 'validation_failed', `Add the missing details: ${missing.map((item) => item.message.replace(' is required for this category.', '')).join(', ')}.`, {
-          errors: missing,
-        });
-      }
-
-      const otherLive = await prisma.listing.count({
-        where: { ownerId: userId, deletedAt: null, id: { not: listing.id }, status: { in: LIVE_OR_WAITING } },
-      });
-      if (otherLive >= listerCap) {
-        return sendProblem(res, 422, 'listing.lister_cap', `You can have ${listerCap} listings live or in review at a time.`, {
-          errors: [{ field: 'status', code: 'listing.lister_cap', message: 'Close or mark one listing as rented first.' }],
-        });
-      }
-
-      // Risk flags for the review queue; none of them blocks the submission.
-      const flags = new Set<string>(Array.isArray(listing.riskFlags) ? (listing.riskFlags as string[]) : []);
-      const hashes = photos.map((item) => item.phash).filter(isPhash);
-      if (hashes.length) {
-        const others = await prisma.listingMedia.findMany({
-          where: { kind: 'photo', phash: { not: null }, listing: { ownerId: { not: userId }, deletedAt: null, status: { in: PUBLIC } } },
-          select: { phash: true },
-        });
-        if (others.some((other) => isPhash(other.phash) && hashes.some((hash) => hamming(hash, other.phash!) <= SAME_PHOTO_DISTANCE))) {
-          flags.add('duplicate_image');
-        }
-      }
-      if (hasScamPhrase(`${listing.title}\n${listing.description ?? ''}`)) flags.add('scam_phrase');
-
-      // The daily review cap applies to new listings (draft → pending); resubmissions skip it.
-      let toStatus: ListingStatus = ListingStatus.pending;
-      if (listing.status === ListingStatus.draft) {
-        const startOfDay = new Date();
-        startOfDay.setUTCHours(0, 0, 0, 0);
-        const enteredReviewToday = await prisma.listingStatusHistory.count({
-          where: { toStatus: ListingStatus.pending, fromStatus: { in: [ListingStatus.draft, ListingStatus.queued] }, occurredAt: { gte: startOfDay } },
-        });
-        if (enteredReviewToday >= dailyCap) toStatus = ListingStatus.queued;
-      }
-
-      const fromStatus = listing.status;
-      const requestId = requestIdOf(res);
-      const moved = await prisma.$transaction(async (tx) => {
-        // Guarded update: only one of two concurrent submits can move the listing.
-        const result = await tx.listing.updateMany({
-          where: { id: listing.id, ownerId: userId, status: fromStatus },
-          data: { status: toStatus, version: { increment: 1 }, riskFlags: flags.size ? [...flags] : Prisma.DbNull },
-        });
-        if (result.count !== 1) return false;
-        await recordStatus(tx, {
-          listingId: listing.id,
-          fromStatus,
-          toStatus,
-          actorId: userId,
-          reasonCode: fromStatus === ListingStatus.rejected ? 'resubmitted' : 'submitted',
-          requestId,
-        });
-        return true;
-      });
-      if (!moved) return sendProblem(res, 409, 'invalid_transition', 'This listing changed while you were submitting. Reload and try again.');
-
+      const toStatus = await submitForReview(prisma, res, listing, userId);
+      if (!toStatus) return;
       await sendOwned(res, listing.id, 200, [toStatus === ListingStatus.queued ? 'In line for review' : 'Waiting for review']);
     }),
   );
@@ -582,6 +611,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/media/sign',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const body = z.object({ kind: z.enum(['photo', 'video']) }).strict().parse(req.body);
@@ -623,6 +653,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/media',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       if (media.mode !== 'cloudinary') return sendProblem(res, 404, 'not_found', 'Route not found.');
@@ -671,6 +702,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/media/local',
     authed,
+    restricted,
     express.raw({ type: [...Object.keys(PHOTO_TYPES), ...Object.keys(VIDEO_TYPES)], limit: VIDEO_MAX_BYTES }),
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
@@ -716,6 +748,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.delete(
     '/listings/:id/media/:mediaId',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const listing = await loadOwned(String(req.params.id), userId);
@@ -745,6 +778,7 @@ export function listingRoutes(prisma: PrismaClient) {
   router.put(
     '/listings/:id/media/order',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const body = z.object({ ids: z.array(z.string().uuid()).min(1).max(10) }).strict().parse(req.body);

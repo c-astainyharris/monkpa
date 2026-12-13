@@ -60,6 +60,9 @@ export function freshnessSteps(status: ListingStatus, lastConfirmedAt: Date, win
 /** Hours after which a confirm link stops working (spec: 72 hours). */
 export const CONFIRM_TOKEN_HOURS = 72;
 
+/** REQ-NOT-001: the last reminder (the only one that may go by SMS) comes 2 days before the listing leaves search. */
+export const LAST_REMINDER_MS = 2 * DAY_MS;
+
 /** Spec: one "is it still free?" request per listing per user per 24 hours. */
 export const REQUEST_WINDOW_MS = DAY_MS;
 

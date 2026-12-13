@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getListings, type Listing, type ListingQuery } from '../api';
+import { getListings, type ExchangeRateInfo, type Listing, type ListingQuery } from '../api';
+import { shortDate } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { ListingCard, ListingCardSkeleton } from '../ui/ListingCard';
 import { BottomNav, Container, Page, SiteFooter, TopBar } from '../ui/Shell';
@@ -107,7 +108,8 @@ export function SearchPage() {
   const [showMap, setShowMap] = useState(false);
   const [items, setItems] = useState<Listing[] | null>(null);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [rate, setRate] = useState<ExchangeRateInfo | null>(null);
   const [error, setError] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -154,12 +156,14 @@ export function SearchPage() {
     let live = true;
     setItems(null);
     setError('');
-    setPage(1);
-    getListings({ ...query, page: '1' })
+    setNextCursor(null);
+    getListings(query)
       .then((result) => {
         if (!live) return;
         setItems(result.items);
         setTotal(result.total);
+        setNextCursor(result.nextCursor);
+        setRate(result.rate);
       })
       .catch((e) => {
         if (!live) return;
@@ -172,13 +176,17 @@ export function SearchPage() {
     };
   }, [query]);
 
+  // Cursor paging (REQ-SRCH-001): the next page continues exactly after the last result shown.
   const loadMore = async () => {
+    if (!nextCursor) return;
     setLoadingMore(true);
     try {
-      const next = page + 1;
-      const result = await getListings({ ...query, page: String(next) });
-      setItems((current) => [...(current ?? []), ...result.items]);
-      setPage(next);
+      const result = await getListings({ ...query, cursor: nextCursor });
+      setItems((current) => {
+        const seen = new Set((current ?? []).map((item) => item.id));
+        return [...(current ?? []), ...result.items.filter((item) => !seen.has(item.id))];
+      });
+      setNextCursor(result.nextCursor);
     } catch {
       setError('More results could not load. Try again.');
     } finally {
@@ -407,6 +415,11 @@ export function SearchPage() {
                 </h1>
                 <span className="font-label text-label-md md:font-body md:text-body-md text-light-on-surface-variant" aria-live="polite">
                   {items === null ? 'Searching…' : `${total} ${total === 1 ? noun.replace(/s$/, '') : noun} found`}
+                  {items !== null && rate && query.currency && (query.priceMin || query.priceMax) && (
+                    <span className="block font-body text-body-sm">
+                      ≈ prices use US$1 = L${rate.rate.toLocaleString('en-US')} ({shortDate(rate.effectiveAt)})
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-gutter-xs">
@@ -468,14 +481,14 @@ export function SearchPage() {
                     <ListingCard key={listing.id} listing={listing} categories={categories} compact={compact} linkLabel="View" index={index % PAGE_SIZE} />
                   ))}
                 </div>
-                {items.length < total && (
+                {nextCursor && (
                   <button
                     type="button"
                     onClick={loadMore}
                     disabled={loadingMore}
                     className="press self-center min-h-[44px] px-gutter-xl rounded border border-light-outline text-light-on-surface font-label text-label-lg hover:border-light-primary hover:text-light-primary disabled:opacity-60"
                   >
-                    {loadingMore ? 'Loading…' : `Show more (${total - items.length} left)`}
+                    {loadingMore ? 'Loading…' : `Show more (${Math.max(0, total - items.length)} left)`}
                   </button>
                 )}
               </section>

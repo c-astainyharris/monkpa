@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AppealsPanel } from '../ui/Appeal';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { updateProfile } from '../api';
 import { useAuth } from '../auth';
@@ -6,6 +7,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { BackHeader, BottomNav, Page, SiteFooter } from '../ui/Shell';
 import { useToast } from '../ui/state';
 import { problemText } from '../ui/usePhoneSignIn';
+import { NotificationsSection } from './AccountNotifications';
 
 const field = 'min-h-[44px] px-gutter-md rounded bg-light-surface-container-lowest border border-light-outline focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
 
@@ -62,6 +64,7 @@ export function AccountPage() {
   const isStaff = user.roles.some((role) => ['super_admin', 'admin', 'moderator'].includes(role));
   const links: Array<{ to: string; icon: IconName; label: string }> = [
     { to: '/my-listings', icon: 'house', label: 'My listings' },
+    { to: '/dashboard', icon: 'bar_chart', label: 'Dashboard: views and contact taps' },
     ...(isStaff
       ? [
           {
@@ -115,6 +118,10 @@ export function AccountPage() {
             {busy ? 'Saving…' : 'Save changes'}
           </button>
         </form>
+
+        <AppealsPanel />
+
+        {!user.needsProfile && <NotificationsSection />}
 
         <nav aria-label="Your MonKpa" className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md flex flex-col">
           {links.map((link, index) => (

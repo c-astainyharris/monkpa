@@ -4,6 +4,8 @@ import { sendProblem } from './problem.js';
 import { authConfig } from '../modules/auth/config.js';
 import { ACCESS_COOKIE, readCookies } from '../modules/auth/cookies.js';
 import { verifyAccessToken } from '../modules/auth/crypto.js';
+import { ADMIN_SESSION_MS } from '../modules/admin/totp.js';
+import { getBooleanSetting } from '../settings.js';
 
 /**
  * Who is making the request. Routes read the acting user from here, never from the body
@@ -43,7 +45,8 @@ async function resolveActor(prisma: PrismaClient, token: string | undefined, dev
   }
   if (!devHeaderEnabled() || devUserId === undefined) return 'guest';
   if (!UUID.test(devUserId)) return 'invalid';
-  const user = await prisma.user.findFirst({ where: { id: devUserId, status: 'active' }, select: { id: true } });
+  // Same rule as a real session: restricted accounts are signed in, suspended and deleted ones are not.
+  const user = await prisma.user.findFirst({ where: { id: devUserId, status: { in: ['active', 'restricted'] } }, select: { id: true } });
   return user ? { userId: user.id } : 'invalid';
 }
 
@@ -100,16 +103,33 @@ export function actorOf(locals: Record<string, unknown>): Actor {
  * Require a signed-in user who holds one of the given roles (for example `super_admin`).
  * Runs requireUser first. Role names are the keys seeded in the Role table.
  *
- * Note: the spec also requires TOTP for the super admin (admin.mfa_required). That check
- * belongs here once sessions record a second factor; until then this is role-only.
+ * REQ-ADM-001: every role guarded here is a staff role, so while admin.mfa_required is on the
+ * sign-in must also have passed the two-step check (authenticator code) in the last 8 hours.
+ * Otherwise the answer is 403 mfa_setup_required (no app yet) or mfa_required (code needed),
+ * and the web app shows the setup or code screen.
+ * The development-only X-Dev-User-Id header has no session and skips this check.
  */
 export function requireRole(prisma: PrismaClient, ...roles: string[]): RequestHandler[] {
   const roleCheck: RequestHandler = (_req, res, next) => {
     const { userId } = actorOf(res.locals);
+    const sessionId = res.locals.sessionId as string | undefined;
     prisma.userRole
       .findFirst({ where: { userId, role: { key: { in: roles } } }, select: { userId: true } })
-      .then((grant) => {
+      .then(async (grant) => {
         if (!grant) return sendProblem(res, 403, 'forbidden', 'You do not have permission to do this.');
+        if (sessionId) {
+          const [required, session, user] = await Promise.all([
+            getBooleanSetting(prisma, 'admin.mfa_required'),
+            prisma.session.findUnique({ where: { id: sessionId }, select: { mfaAt: true } }),
+            prisma.user.findUnique({ where: { id: userId }, select: { totpEnabledAt: true } }),
+          ]);
+          const fresh = session?.mfaAt && Date.now() - session.mfaAt.getTime() < ADMIN_SESSION_MS;
+          if (required && (!user?.totpEnabledAt || !fresh)) {
+            return user?.totpEnabledAt
+              ? sendProblem(res, 403, 'mfa_required', 'Enter the code from your authenticator app to open the admin area.')
+              : sendProblem(res, 403, 'mfa_setup_required', 'Set up two-step sign-in with an authenticator app to open the admin area.');
+          }
+        }
         next();
       })
       .catch(next);

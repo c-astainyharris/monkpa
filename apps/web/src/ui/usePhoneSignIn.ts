@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ApiError, requestCode, updateProfile, verifyCode, type CodeSent, type Me } from '../api';
 import { useAuth } from '../auth';
+import type { SuspendedInfo } from './Appeal';
 
-export type SignInStep = 'phone' | 'code' | 'profile';
+export type SignInStep = 'phone' | 'code' | 'profile' | 'suspended';
 
 /** Plain-language text for a sign-in problem, with the wait time when there is one. */
 export function problemText(error: unknown): string {
@@ -33,6 +34,8 @@ export function usePhoneSignIn(onDone: (user: Me) => void) {
   const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A suspended account: the reason and, within 14 days, a token to appeal with.
+  const [suspended, setSuspended] = useState<SuspendedInfo | null>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -67,7 +70,10 @@ export function usePhoneSignIn(onDone: (user: Me) => void) {
       if (result.user.needsProfile) setStep('profile');
       else onDone(result.user);
     } catch (e) {
-      setError(problemText(e));
+      if (e instanceof ApiError && e.code === 'account_suspended') {
+        setSuspended({ reason: e.data.reason ?? null, note: e.data.note ?? null, appealUntil: e.data.appealUntil ?? null, appealToken: e.data.appealToken ?? null });
+        setStep('suspended');
+      } else setError(problemText(e));
       setCode('');
     } finally {
       setBusy(false);
@@ -89,6 +95,7 @@ export function usePhoneSignIn(onDone: (user: Me) => void) {
   };
 
   const changeNumber = () => {
+    setSuspended(null);
     setStep('phone');
     setError('');
     setCode('');
@@ -107,6 +114,7 @@ export function usePhoneSignIn(onDone: (user: Me) => void) {
     whatsapp,
     setWhatsapp,
     sent,
+    suspended,
     wait,
     busy,
     error,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DecisionBanner } from '../ui/Appeal';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, closeListing, confirmAvailability, deleteListing, getMyListings, type OwnerListing } from '../api';
 import { useAuth } from '../auth';
@@ -122,6 +123,10 @@ export function MyListingsPage() {
       </header>
       <div className="hidden md:flex w-full md:max-w-site md:mx-auto px-gutter-lg pt-gutter-lg items-center justify-between gap-gutter-md">
         <h1 className="font-headline text-headline-lg text-light-on-surface">My listings</h1>
+        <Link to="/dashboard" className="ml-auto inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded border border-light-outline-variant text-light-primary font-label text-label-lg hover:border-light-primary">
+          <Icon name="bar_chart" className="text-[18px]" />
+          <span>Dashboard</span>
+        </Link>
         <Link
           to="/create-listing"
           className="press inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container hover:shadow-card transition"
@@ -130,6 +135,7 @@ export function MyListingsPage() {
           <span>Post a listing</span>
         </Link>
       </div>
+      <DecisionBanner />
       <div
         className="bg-light-surface-container-lowest md:bg-transparent border-b border-light-outline-variant md:border-0 w-full md:max-w-site md:mx-auto px-gutter-md md:px-gutter-lg py-gutter-sm flex items-center gap-gutter-xs overflow-x-auto no-scrollbar"
         role="tablist"
@@ -213,6 +219,27 @@ export function MyListingsPage() {
                   >
                     Yes, it is still available
                   </button>
+                </div>
+              )}
+              {(listing.status === 'active' || listing.status === 'needs_confirmation') && (
+                <div className="px-gutter-sm pb-gutter-xs">
+                  <Link to={`/my-listings/${listing.id}/analytics`} className="press w-full min-h-[36px] rounded inline-flex items-center justify-center gap-gutter-xs font-label text-label-md text-light-primary hover:bg-light-primary/5">
+                    <Icon name="bar_chart" className="text-[18px]" />
+                    Views and contact taps
+                  </Link>
+                </div>
+              )}
+              {listing.status === 'active' && (
+                <div className="px-gutter-sm pb-gutter-sm">
+                  <Link
+                    to={`/my-listings/${listing.id}/verify`}
+                    className={`press w-full min-h-[40px] rounded inline-flex items-center justify-center gap-gutter-xs font-label text-label-md ${
+                      listing.verificationLevel === 'none' ? 'border border-light-primary text-light-primary hover:bg-light-primary/5' : 'bg-success-container text-on-success-container'
+                    }`}
+                  >
+                    <Icon name={listing.verificationLevel === 'certified' ? 'workspace_premium' : 'verified'} className="text-[18px]" />
+                    {listing.verificationLevel === 'certified' ? 'MonKpa Certified · details' : listing.verificationLevel === 'verified' ? 'Verified · details' : 'Get the Verified badge (free)'}
+                  </Link>
                 </div>
               )}
               <div className="px-gutter-sm py-gutter-xs border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-xs">

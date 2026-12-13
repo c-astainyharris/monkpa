@@ -32,6 +32,52 @@ const ROOM: TypeCopy = {
 
 const COPY: Record<string, TypeCopy> = {
   empty_single_room: ROOM,
+  // Categories that start switched off (spec: land, schools, parks, event centres), worded for
+  // when the super admin switches them on.
+  land: {
+    name: 'Land',
+    noun: 'land',
+    icon: 'map',
+    note: 'Plot of dry or wet land to rent, lease or buy',
+    detailsHeading: 'About the land',
+    specsHeading: 'Land details',
+    titleExample: 'Fenced quarter plot near the Duport Road junction',
+    descriptionExample: 'Dry land, fenced on three sides, five minutes from the main road. Deed available to see.',
+    photoTips: 'Show the whole plot, its corners or fence, and the road that reaches it.',
+  },
+  school: {
+    name: 'School',
+    noun: 'school',
+    icon: 'home_pin',
+    note: 'School building or classrooms',
+    detailsHeading: 'About the school',
+    specsHeading: 'School details',
+    titleExample: 'Classrooms for rent in Paynesville',
+    descriptionExample: 'Six classrooms, toilets and a fenced yard. Water inside the compound.',
+    photoTips: 'Show the classrooms, the toilets and the outside of the building.',
+  },
+  park: {
+    name: 'Park',
+    noun: 'park',
+    icon: 'map',
+    note: 'Park or open space',
+    detailsHeading: 'About the park',
+    specsHeading: 'Park details',
+    titleExample: 'Open green space for events near the beach',
+    descriptionExample: 'Grass field with shade trees, open every day.',
+    photoTips: 'Show the open space, the entrance and any shade or seating.',
+  },
+  event_centre: {
+    name: 'Event centre',
+    noun: 'event centre',
+    icon: 'storefront',
+    note: 'Hall for weddings, programs and meetings',
+    detailsHeading: 'About the event centre',
+    specsHeading: 'Event centre details',
+    titleExample: 'Event hall for 200 people in Congo Town',
+    descriptionExample: 'Hall with chairs for 200, generator, parking and a kitchen.',
+    photoTips: 'Show the hall full of chairs, the outside and the parking.',
+  },
   apartment: {
     name: 'Apartment',
     noun: 'apartment',

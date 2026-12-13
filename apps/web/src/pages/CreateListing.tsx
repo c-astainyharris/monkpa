@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  getLatestRate,
   ApiError,
   createListing,
   deleteMedia,
@@ -10,7 +11,9 @@ import {
   getDistricts,
   getMyListing,
   reorderMedia,
+  submitForOwner,
   submitListing,
+  type ConsentMethod,
   updateListing,
   updateProfile,
   uploadMedia,
@@ -30,7 +33,7 @@ import { Page, TopBar } from '../ui/Shell';
 import { describeDetail, typeCopy } from '../ui/listingTypes';
 import { CommunityPicker } from '../ui/CommunityPicker';
 import { usePilot } from '../ui/pilot';
-import { priceLabel } from '../ui/format';
+import { money, priceLabel, shortDate } from '../ui/format';
 import { MediaProblem, preparePhoto, prepareVideo } from '../ui/media';
 import { useToast } from '../ui/state';
 
@@ -154,6 +157,10 @@ export function CreateListing() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [whatsapp, setWhatsapp] = useState('');
   const [submittedLabel, setSubmittedLabel] = useState('');
+  // Field agents: list for an owner who agreed (spec: "list a room for an owner with consent").
+  const [forOwner, setForOwner] = useState(false);
+  const [ownerForm, setOwnerForm] = useState({ phone: '', name: '', method: 'in_person' as ConsentMethod, note: '', consent: false });
+  const [ownerSent, setOwnerSent] = useState<{ name: string; phone: string } | null>(null);
 
   useEffect(() => {
     getCategories()
@@ -324,7 +331,23 @@ export function CreateListing() {
         }
         goTo(6);
       } else if (step === 6) {
-        if (submittable && listing) {
+        if (submittable && listing && forOwner && listing.status === 'draft') {
+          if (!ownerForm.consent) {
+            setError('Confirm that the owner agreed before you send it.');
+            return;
+          }
+          const result = await submitForOwner(listing.id, {
+            ownerPhone: ownerForm.phone.trim(),
+            ownerName: ownerForm.name.trim(),
+            method: ownerForm.method,
+            ...(ownerForm.note.trim() ? { note: ownerForm.note.trim() } : {}),
+            consent: true,
+          });
+          setListing({ ...listing, status: result.status });
+          setOwnerSent({ name: result.owner.name, phone: result.owner.phone });
+          setNotices([]);
+          goTo(7);
+        } else if (submittable && listing) {
           const result = await submitListing(listing.id);
           setListing(result.item);
           setSubmittedLabel(result.notices[0] ?? '');
@@ -567,6 +590,7 @@ export function CreateListing() {
                   </Labelled>
                 )}
               </div>
+              <PriceHint price={form.price} currency={form.currency} />
 
               {optionalFields.length > 0 && (
                 <fieldset className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
@@ -707,9 +731,62 @@ export function CreateListing() {
             </section>
           )}
 
-          {step === 6 && listing && <Preview listing={listing} form={form} fields={fields} phone={user.phone} categoryLabel={category?.label ?? listing.category.label} submittable={submittable} />}
+          {step === 6 && listing && <Preview listing={listing} form={form} fields={fields} phone={user.phone} ownerPhone={forOwner ? ownerForm.phone.trim() : undefined} categoryLabel={category?.label ?? listing.category.label} submittable={submittable} />}
+          {step === 6 && listing && listing.status === 'draft' && user.roles.includes('field_agent') && (
+            <section aria-label="Who owns this place" data-owner-choice className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+              <h2 className="font-title text-title-md text-light-on-surface">Who owns this place?</h2>
+              <div className="flex flex-wrap gap-gutter-xs">
+                {([[false, 'I own or manage it'], [true, 'For an owner I am helping']] as Array<[boolean, string]>).map(([value, label]) => (
+                  <label key={label} className={`flex items-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded border cursor-pointer font-label text-label-md ${forOwner === value ? 'border-light-primary bg-light-surface-container-low' : 'border-light-outline-variant'}`}>
+                    <input type="radio" name="owner-choice" checked={forOwner === value} onChange={() => setForOwner(value)} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {forOwner && (
+                <>
+                  <Labelled label="Owner's phone number" hint="They get an SMS to confirm">
+                    <input type="tel" inputMode="tel" name="ownerPhone" value={ownerForm.phone} onChange={(e) => setOwnerForm({ ...ownerForm, phone: e.target.value })} placeholder="0770 123 456" className={`${field} px-gutter-md font-mono text-mono-md`} />
+                  </Labelled>
+                  <Labelled label="Owner's name">
+                    <input type="text" name="ownerName" maxLength={60} value={ownerForm.name} onChange={(e) => setOwnerForm({ ...ownerForm, name: e.target.value })} className={`${field} px-gutter-md font-body text-body-md`} />
+                  </Labelled>
+                  <Labelled label="How did the owner agree?">
+                    <select name="consentMethod" value={ownerForm.method} onChange={(e) => setOwnerForm({ ...ownerForm, method: e.target.value as ConsentMethod })} className={`${field} px-gutter-md font-body text-body-md`}>
+                      <option value="in_person">In person, at the property</option>
+                      <option value="phone_call">On a phone call</option>
+                      <option value="written">Written or signed note</option>
+                    </select>
+                  </Labelled>
+                  <Labelled label="Note (optional)">
+                    <input type="text" name="consentNote" maxLength={500} value={ownerForm.note} onChange={(e) => setOwnerForm({ ...ownerForm, note: e.target.value })} placeholder="For example: met him at the gate with his son" className={`${field} px-gutter-md font-body text-body-md`} />
+                  </Labelled>
+                  <label className="flex items-start gap-gutter-xs font-body text-body-md text-light-on-surface">
+                    <input type="checkbox" name="ownerConsent" className="mt-1" checked={ownerForm.consent} onChange={(e) => setOwnerForm({ ...ownerForm, consent: e.target.checked })} />
+                    The owner agreed that MonKpa may list this place and show their number to people who sign in.
+                  </label>
+                  <p className="font-body text-body-sm text-light-on-surface-variant">The listing becomes theirs. It goes live only after they confirm by the SMS link and MonKpa approves it.</p>
+                </>
+              )}
+            </section>
+          )}
 
-          {step === 7 && listing && (
+          {step === 7 && listing && ownerSent && (
+            <section data-owner-sent className="md:border-0 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm animate-fade-up">
+              <span className="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
+                <Icon name="sms" className="text-[28px]" />
+              </span>
+              <h2 className="font-headline text-headline-md text-light-on-surface">Sent to the owner to confirm</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {ownerSent.name} gets an SMS at {ownerSent.phone} with a link to confirm. MonKpa reviews the listing meanwhile, and it goes live once they confirm.
+              </p>
+              <Link to="/admin" className="press w-full md:w-auto md:px-gutter-xl min-h-[44px] rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-lg mt-gutter-xs">
+                Back to Field work
+              </Link>
+            </section>
+          )}
+
+          {step === 7 && listing && !ownerSent && (
             <section className="md:border-0 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg text-center flex flex-col items-center gap-gutter-sm animate-fade-up">
               <span className="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
                 <Icon name="hourglass_top" className="text-[28px]" />
@@ -756,7 +833,7 @@ export function CreateListing() {
                 onClick={() => void next()}
                 className="press min-h-[44px] px-gutter-xl rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container hover:shadow-card transition disabled:opacity-60"
               >
-                {busy ? 'Saving…' : step === 6 ? (submittable ? 'Submit for review' : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Continue'}
+                {busy ? 'Saving…' : step === 6 ? (submittable ? (forOwner ? 'Send to the owner' : 'Submit for review') : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Continue'}
               </button>
             </div>
           )}
@@ -779,7 +856,7 @@ export function CreateListing() {
             onClick={() => void next()}
             className="press flex-1 min-h-[44px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg disabled:opacity-60"
           >
-            {busy ? 'Saving…' : step === 6 ? (submittable ? 'Submit for review' : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Next step'}
+            {busy ? 'Saving…' : step === 6 ? (submittable ? (forOwner ? 'Send to the owner' : 'Submit for review') : 'Done') : step === 3 && !listing ? 'Save draft and add photos' : 'Next step'}
           </button>
         </div>
       )}
@@ -1095,6 +1172,7 @@ function Preview({
   form,
   fields,
   phone,
+  ownerPhone,
   categoryLabel,
   submittable,
 }: {
@@ -1102,6 +1180,8 @@ function Preview({
   form: Form;
   fields: CategoryField[];
   phone: string;
+  /** Field agents listing for an owner: the owner's number as typed (shown instead of the agent's). */
+  ownerPhone?: string;
   categoryLabel: string;
   submittable: boolean;
 }) {
@@ -1136,8 +1216,12 @@ function Preview({
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs border-t border-light-outline-variant whitespace-pre-line">{listing.description}</p>
           <div className="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between">
-            <span className="font-mono text-mono-md text-light-on-surface">{phone}</span>
-            <span className="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">Phone confirmed</span>
+            <span className="font-mono text-mono-md text-light-on-surface">{ownerPhone !== undefined ? ownerPhone || 'The owner’s number' : phone}</span>
+            {ownerPhone !== undefined ? (
+              <span className="px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">Owner confirms by SMS</span>
+            ) : (
+              <span className="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">Phone confirmed</span>
+            )}
           </div>
         </div>
       </div>
@@ -1149,5 +1233,24 @@ function Preview({
         {submittable ? 'Every new listing goes to MonKpa review before publishing.' : 'Changes to price, location or photos go back to MonKpa review before they show.'}
       </div>
     </section>
+  );
+}
+
+/**
+ * REQ-CUR-001: "≈ L$4,750 at MonKpa's rate" under the price. Only a hint: the price is saved
+ * exactly as typed, in the currency chosen (no silent conversion).
+ */
+function PriceHint({ price, currency }: { price: string; currency: 'USD' | 'LRD' }) {
+  const [rate, setRate] = useState<{ rate: number; effectiveAt: string } | null>(null);
+  useEffect(() => {
+    getLatestRate().then(setRate).catch(() => setRate(null));
+  }, []);
+  const amount = Number(price);
+  if (!rate || !Number.isFinite(amount) || amount <= 0) return null;
+  const converted = currency === 'USD' ? amount * rate.rate : amount / rate.rate;
+  return (
+    <p className="font-body text-body-sm text-light-on-surface-variant" aria-live="polite" data-price-hint>
+      ≈ {money(Math.round(converted) * 100, currency === 'USD' ? 'LRD' : 'USD')} at MonKpa’s rate of US$1 = L${rate.rate.toLocaleString('en-US')} ({shortDate(rate.effectiveAt)}). Seekers see your price as you typed it.
+    </p>
   );
 }

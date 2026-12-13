@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, getAddedCommunities, getAdminFeedback, reviewCommunity, setFeedbackStatus, type AddedCommunity, type FeedbackItem } from '../api';
+import { ApiError, getAddedCommunities, getAdminFeedback, getMessageLog, getRateHistory, retryMessage, reviewCommunity, setFeedbackStatus, setRate, type AddedCommunity, type FeedbackItem, type MessageLog } from '../api';
 import { whenLabel } from '../ui/format';
 import { useToast } from '../ui/state';
 
@@ -198,6 +198,148 @@ export function AddedCommunitiesSection() {
                 </button>
               )}
             </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** REQ-CUR-001: today's USD/LRD reference rate (super admin). Search uses it for "≈" prices. */
+export function ExchangeRateSection() {
+  const toast = useToast();
+  const [data, setData] = useState<Awaited<ReturnType<typeof getRateHistory>> | null>(null);
+  const [rate, setRateValue] = useState('');
+  const [source, setSource] = useState('Central Bank of Liberia');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => {
+    getRateHistory()
+      .then(setData)
+      .catch(() => setError('The rate could not load.'));
+  }, []);
+  useEffect(load, [load]);
+
+  const save = async () => {
+    const value = Number(rate.replace(',', '.'));
+    if (!Number.isFinite(value) || value < 50 || value > 1000) return setError('Enter Liberian dollars for one US dollar, for example 190.');
+    if (source.trim().length < 3) return setError('Say where the rate comes from.');
+    setBusy(true);
+    setError('');
+    try {
+      await setRate(value, source.trim());
+      setRateValue('');
+      toast(`Rate set: US$1 = L$${value}.`);
+      load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The rate could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={card} aria-label="Exchange rate">
+      <div className="p-gutter-md border-b border-light-outline-variant flex flex-col gap-0.5">
+        <h2 className="font-title text-title-lg text-light-on-surface">USD/LRD reference rate</h2>
+        <span className="font-body text-body-sm text-light-on-surface-variant">
+          {data?.current
+            ? `US$1 = L$${data.current.rate.toLocaleString('en-US')} since ${whenLabel(data.current.effectiveAt)} (${data.current.source}). Search converts prices with it and marks them ≈.`
+            : 'No rate set yet: a USD price filter only finds listings priced in USD.'}
+          {data?.current && data.stale && <span className="block text-light-error">Older than 7 days: set today’s rate.</span>}
+        </span>
+      </div>
+      <div className="p-gutter-md flex flex-wrap items-end gap-gutter-sm">
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant">L$ for US$1</span>
+          <input value={rate} onChange={(e) => setRateValue(e.target.value)} inputMode="decimal" placeholder="190" aria-label="Liberian dollars for one US dollar" className="w-28 min-h-[40px] px-gutter-sm rounded border border-light-outline font-mono text-mono-md" />
+        </label>
+        <label className="flex flex-col gap-gutter-xs flex-1 min-w-[180px]">
+          <span className="font-label text-label-md text-light-on-surface-variant">Source</span>
+          <input value={source} onChange={(e) => setSource(e.target.value)} maxLength={120} aria-label="Rate source" className="min-h-[40px] px-gutter-sm rounded border border-light-outline font-body text-body-md" />
+        </label>
+        <button type="button" disabled={busy} onClick={() => void save()} className="press min-h-[40px] px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-md disabled:opacity-60">
+          {busy ? 'Saving…' : 'Set today’s rate'}
+        </button>
+      </div>
+      {error && <p role="alert" className="mx-gutter-md mb-gutter-md p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">{error}</p>}
+      {data && data.items.length > 1 && (
+        <p className="px-gutter-md pb-gutter-md font-body text-body-sm text-light-on-surface-variant">
+          Earlier: {data.items.slice(1, 5).map((row) => `L$${row.rate} (${whenLabel(row.effectiveAt)})`).join(', ')}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const MESSAGE_TABS: Array<['failed' | 'queued' | 'sent' | 'skipped', string]> = [
+  ['failed', 'Failed'],
+  ['queued', 'Waiting'],
+  ['sent', 'Sent'],
+  ['skipped', 'Not sent'],
+];
+
+/** REQ-NOT-001: the message log (super admin). Failed messages can be sent again. */
+export function MessagesSection() {
+  const toast = useToast();
+  const [status, setStatus] = useState<'failed' | 'queued' | 'sent' | 'skipped'>('failed');
+  const [log, setLog] = useState<MessageLog | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setLog(null);
+    getMessageLog(status)
+      .then(setLog)
+      .catch(() => setError('The message log could not load.'));
+  }, [status]);
+  useEffect(load, [load]);
+
+  const total = (wanted: string) => (log?.counts ?? []).filter((row) => row.status === wanted).reduce((sum, row) => sum + row.count, 0);
+  return (
+    <section className={card} aria-label="Messages">
+      <div className="p-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div className="flex flex-col">
+          <h2 className="font-title text-title-lg text-light-on-surface">Messages (last 7 days)</h2>
+          <span className="font-body text-body-sm text-light-on-surface-variant">
+            {log ? `${total('sent')} sent · ${total('failed')} failed · ${total('skipped')} not sent · SMS ${log.providers.sms}, email ${log.providers.email}, push ${log.providers.push}` : 'Loading…'}
+          </span>
+        </div>
+        <div className="flex gap-gutter-xs" role="tablist">
+          {MESSAGE_TABS.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={status === key} onClick={() => setStatus(key)} className={`min-h-[32px] px-gutter-sm rounded font-label text-label-md ${status === key ? 'bg-light-primary text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <p role="alert" className="m-gutter-md p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm">{error}</p>}
+      <ul className="divide-y divide-light-outline-variant max-h-[360px] overflow-y-auto">
+        {log?.items.length === 0 && <li className="p-gutter-md font-body text-body-sm text-light-on-surface-variant">Nothing here.</li>}
+        {log?.items.map((item) => (
+          <li key={item.id} className="px-gutter-md py-gutter-sm flex flex-wrap items-start justify-between gap-gutter-sm" data-message={item.template}>
+            <div className="flex flex-col min-w-0">
+              <span className="font-body text-body-md text-light-on-surface">{item.subject ?? item.template}</span>
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                {item.channel.toUpperCase()} {item.destination ? `to ${item.destination}` : ''} · {whenLabel(item.createdAt)} · {item.attempts} attempt{item.attempts === 1 ? '' : 's'}
+              </span>
+              {item.lastError && <span className="font-body text-body-sm text-light-error break-all">{item.lastError}</span>}
+            </div>
+            {item.status === 'failed' && (
+              <button
+                type="button"
+                className={smallButton}
+                onClick={() =>
+                  void retryMessage(item.id)
+                    .then(() => {
+                      toast('Sent again.');
+                      load();
+                    })
+                    .catch((e) => setError(e instanceof ApiError ? e.message : 'Could not retry.'))
+                }
+              >
+                Retry
+              </button>
+            )}
           </li>
         ))}
       </ul>

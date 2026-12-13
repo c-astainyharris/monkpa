@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Router, type Response } from 'express';
+import { onBehalfOf } from '../agents/routes.js';
 import { ListingStatus, Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { notify } from '../notify/service.js';
+import { latestRate, rateFreshness } from '../search/rates.js';
 import { sendProblem } from '../../middleware/problem.js';
 import { actorOf, requireRole } from '../../middleware/auth.js';
 import { asyncRoute, isUuid, num, text } from '../../lib/http.js';
@@ -10,6 +13,7 @@ import { thumbUrl } from '../media/media.js';
 import { fieldValue, parseFields } from '../listings/fields.js';
 import { recordStatus } from '../listings/routes.js';
 import { confirmedDates, windowsFor } from '../availability/freshness.js';
+import { notifyReporters, resolveCases } from '../cases/service.js';
 import { APPROVE_REASONS, REJECT_REASONS, currentBadge, riskScore, startOfUtcDay } from './rules.js';
 
 const DAY_MS = 86_400_000;
@@ -117,8 +121,11 @@ export function moderationRoutes(prisma: PrismaClient) {
         getBooleanSetting(prisma, 'moderation.review_all'),
       ]);
       const count = (status: ListingStatus) => byStatus.find((row) => row.status === status)?._count._all ?? 0;
+      // REQ-CUR-001: warn when no USD/LRD rate was set in the last 7 days.
+      const rate = await latestRate(prisma, now);
       res.json({
         reviewAll,
+        rate: rate ? { rate: rate.rate, source: rate.source, effectiveAt: rate.effectiveAt, ...rateFreshness(rate, now) } : { rate: null, source: null, effectiveAt: null, ...rateFreshness(null, now) },
         metrics: {
           users,
           listings: byStatus.reduce((sum, row) => sum + row._count._all, 0),
@@ -156,6 +163,7 @@ export function moderationRoutes(prisma: PrismaClient) {
         where: { listingId: { in: rows.map((row) => row.id) }, openKey: { not: null } },
         _count: { _all: true },
       });
+      const behalf = await onBehalfOf(prisma, rows.map((row) => row.id));
       const items = rows
         .map((row) => {
           const since = entered.find((item) => item.listingId === row.id);
@@ -182,6 +190,7 @@ export function moderationRoutes(prisma: PrismaClient) {
             risk: riskScore(row.riskFlags, reports),
             waitingSince: (since?.occurredAt ?? row.updatedAt).toISOString(),
             reason: since?.reasonCode ?? null,
+            onBehalf: behalf.get(row.id) ?? null,
           };
         })
         .sort((a, b) => b.risk - a.risk || a.waitingSince.localeCompare(b.waitingSince));
@@ -211,6 +220,7 @@ export function moderationRoutes(prisma: PrismaClient) {
       });
       if (!listing) return sendProblem(res, 404, 'not_found', 'Listing not found.');
       const otherListings = await prisma.listing.count({ where: { ownerId: listing.ownerId, id: { not: listing.id }, deletedAt: null } });
+      const behalf = await onBehalfOf(prisma, [listing.id]);
       const fields = parseFields(listing.category.fields);
       res.json({
         item: {
@@ -240,6 +250,7 @@ export function moderationRoutes(prisma: PrismaClient) {
           },
           history: listing.statusHistory.map((row) => ({ ...row, occurredAt: row.occurredAt.toISOString() })),
           reports: listing.reports.map((row) => ({ id: row.id, reason: row.reason, note: row.note, createdAt: row.createdAt.toISOString(), open: Boolean(row.openKey) })),
+          onBehalf: behalf.get(listing.id) ?? null,
         },
       });
     }),
@@ -270,6 +281,13 @@ export function moderationRoutes(prisma: PrismaClient) {
     if (!QUEUES.includes(listing.status)) {
       return sendProblem(res, 409, 'invalid_transition', `A ${listing.status} listing is not waiting for a decision.`);
     }
+    // Field agents: a listing made for an owner goes live only after the owner confirms by SMS link.
+    if (decision === 'approve') {
+      const consent = await prisma.listingConsent.findUnique({ where: { listingId: listing.id }, select: { answer: true } });
+      if (consent && consent.answer !== 'confirmed') {
+        return sendProblem(res, 409, 'owner.unconfirmed', 'The owner has not confirmed this listing yet. It can be approved once they tap the link in their SMS.');
+      }
+    }
 
     const now = new Date();
     const fromStatus = listing.status;
@@ -297,7 +315,7 @@ export function moderationRoutes(prisma: PrismaClient) {
     const done = await prisma.$transaction(async (tx) => {
       // Two reviewers on the same listing: exactly one decision wins.
       const moved = await tx.listing.updateMany({ where: { id: listing.id, status: fromStatus, version: listing.version }, data });
-      if (moved.count !== 1) return false;
+      if (moved.count !== 1) return null;
       await recordStatus(tx, { listingId: listing.id, fromStatus, toStatus, actorId, reasonCode: body.reasonCode, note: body.note ?? null, requestId });
       await tx.auditLog.create({
         data: {
@@ -312,15 +330,33 @@ export function moderationRoutes(prisma: PrismaClient) {
           requestId,
         },
       });
-      // A decision closes the listing's open report case.
-      const cases = await tx.moderationCase.findMany({ where: { listingId: listing.id, status: { in: ['open', 'claimed'] } }, select: { id: true } });
-      if (cases.length) {
-        await tx.moderationCase.updateMany({ where: { id: { in: cases.map((item) => item.id) } }, data: { status: 'resolved' } });
-        await tx.report.updateMany({ where: { listingId: listing.id, openKey: { not: null } }, data: { openKey: null } });
-      }
-      return true;
+      // A decision closes the listing's open report case: approving clears the reports,
+      // removing a held listing upholds them, rejecting a new listing upholds them too.
+      const outcome = decision === 'approve' ? 'not_upheld' : 'upheld';
+      const closed = await resolveCases(tx, { listingId: listing.id, outcome, actorId, now });
+      return { outcome, reporterIds: closed.reporterIds };
     });
+    if (done) await notifyReporters(prisma, { reporterIds: done.reporterIds, listingId: listing.id, outcome: done.outcome, now });
     if (!done) return sendProblem(res, 409, 'conflict', 'Someone else decided this listing first. Reload the queue.');
+    // REQ-NOT-001: tell the owner (push and email; the listing page also shows it).
+    const title = listing.title.length > 40 ? `${listing.title.slice(0, 39)}…` : listing.title;
+    const reasonText = (reasons as Record<string, string>)[body.reasonCode] ?? body.reasonCode;
+    await notify(prisma, {
+      userId: listing.ownerId,
+      template: 'listing.decision',
+      data: {
+        approved: String(toStatus === ListingStatus.active),
+        text:
+          toStatus === ListingStatus.active
+            ? `MonKpa: "${title}" is live. Confirm it is still free every ${listing.category.confirmDays} days to keep it in search.`
+            : toStatus === ListingStatus.closed
+              ? `MonKpa removed "${title}" after a report: ${reasonText}. You can appeal within 14 days from My listings.`
+              : `MonKpa could not publish "${title}": ${reasonText}.${body.note ? ` ${body.note}` : ''} Edit it and send it again.`,
+        url: toStatus === ListingStatus.active ? `/listing/${listing.id}` : '/my-listings',
+      },
+      dedupeKey: `listing.decision:${listing.id}:${listing.version + 1}`,
+      now,
+    });
     res.json({ id: listing.id, status: toStatus });
   }
 

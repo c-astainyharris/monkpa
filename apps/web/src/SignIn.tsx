@@ -4,6 +4,7 @@ import type { Me } from './api';
 import { safeNext, useAuth } from './auth';
 import { Icon } from './ui/Icon';
 import { usePhoneSignIn } from './ui/usePhoneSignIn';
+import { SuspendedNotice } from './ui/Appeal';
 
 const inputBase =
   'border border-light-outline bg-light-surface-container-lowest text-light-on-surface rounded focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
@@ -38,6 +39,8 @@ export function SignInSteps({ flow, compact = false }: { flow: Flow; compact?: b
       {flow.error}
     </div>
   );
+
+  if (flow.step === 'suspended' && flow.suspended) return <SuspendedNotice info={flow.suspended} onBack={flow.changeNumber} />;
 
   if (flow.step === 'phone') {
     const onSubmit = (e: FormEvent) => {

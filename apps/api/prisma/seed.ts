@@ -39,19 +39,7 @@ const CATEGORIES = [
 ] as const;
 
 // Feature switches, named exactly as in the spec's System Settings table. All off at launch.
-const FEATURE_SWITCHES = [
-  'feature.messaging',
-  'feature.paid_listings',
-  'feature.payments',
-  'feature.booking',
-  'feature.reviews',
-  'feature.ai_search',
-  'feature.agent_portal',
-  'feature.promotions',
-  'feature.bulk_upload',
-  'feature.offline_cache',
-  'feature.disputes',
-];
+// Feature switches (feature.*) are in SETTING_DEFAULTS with the other settings.
 
 // Earlier seeds used these names; they are not the spec's and nothing reads them.
 const RETIRED_KEYS = ['feature.promoted_listings', 'feature.offline_mode'];
@@ -237,15 +225,15 @@ async function main() {
 
   await seedGazetteer();
 
-  // REQ-CAT-001: each category's group, order and field list. Re-running the seed resets the
-  // launch field lists; enable/disable stays with the super admin once set.
+  // REQ-CAT-001: each category's group and field list. Re-running the seed refreshes the field
+  // lists (they live in code); the name, order, freshness days and on/off stay as the super
+  // admin set them on the Locations & Categories screen.
   for (const [index, [key, label, enabled, confirmDays, hideDays, expireDays]] of CATEGORIES.entries()) {
     const { group, fields } = CATEGORY_FIELDS[key];
-    const shared = { label, confirmDays, hideDays, expireDays, groupKey: group, sortOrder: index, fields };
     await p.category.upsert({
       where: { key },
-      update: shared,
-      create: { key, enabled, ...shared },
+      update: { groupKey: group, fields },
+      create: { key, enabled, label, confirmDays, hideDays, expireDays, groupKey: group, sortOrder: index, fields },
     });
   }
 
@@ -300,9 +288,6 @@ async function main() {
   // Sample listings are for development and demos, never production.
   if (room && process.env.NODE_ENV !== 'production') await seedDemoListings(user.id, room.id, montserrado.id, greaterMonrovia.id);
 
-  for (const key of FEATURE_SWITCHES) {
-    await p.systemSetting.upsert({ where: { key }, update: {}, create: { key, value: false } });
-  }
   // Launch values for moderation, caps and limits. Existing rows are left as an admin set them.
   for (const [key, value] of Object.entries(SETTING_DEFAULTS)) {
     await p.systemSetting.upsert({ where: { key }, update: {}, create: { key, value } });

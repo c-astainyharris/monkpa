@@ -77,6 +77,8 @@ export async function rotateSession(prisma: PrismaClient, refreshToken: string |
         refreshHash: sha256(nextToken),
         expiresAt: new Date(Date.now() + authConfig().refreshTtlDays * 86_400_000),
         deviceLabel: deviceLabel(userAgent) ?? current.deviceLabel,
+        // The staff two-step check keeps its original time (8 hours from the check, not from the refresh).
+        mfaAt: current.mfaAt,
       },
     });
   });

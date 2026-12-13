@@ -19,6 +19,20 @@ import { listingRoutes } from './modules/listings/routes.js';
 import { moderationRoutes, startModerationJobs } from './modules/moderation/routes.js';
 import { availabilityRoutes, startAvailabilityJobs } from './modules/availability/routes.js';
 import { feedbackRoutes } from './modules/feedback/routes.js';
+import { startVerificationJobs, verificationRoutes } from './modules/verification/routes.js';
+import { PAGE_DEFAULT, PAGE_MAX, SORTS, approxMinor, convertBounds, decodeCursor, encodeCursor, paginate, searchHash, type Candidate, type Sort, type TextSignal } from './modules/search/ranking.js';
+import { latestRate, rateRoutes } from './modules/search/rates.js';
+import { mfaRoutes } from './modules/admin/mfa.js';
+import { adminRoutes } from './modules/admin/routes.js';
+import { notifyRoutes } from './modules/notify/routes.js';
+import { dashboardRoutes } from './modules/dashboard/routes.js';
+import { shareRoutes } from './modules/share/routes.js';
+import { caseRoutes } from './modules/cases/routes.js';
+import { agentRoutes } from './modules/agents/routes.js';
+import { categoryAdminRoutes } from './modules/admin/categories.js';
+import { appealRoutes, userAdminRoutes } from './modules/cases/users.js';
+import { listingPath } from './modules/share/page.js';
+import { startOutbox } from './modules/notify/service.js';
 import { SALE_WINDOWS } from './modules/availability/freshness.js';
 import { mediaConfig, thumbUrl } from './modules/media/media.js';
 import { initialsOf } from './modules/engagement/rules.js';
@@ -30,8 +44,8 @@ dotenv.config({ path: path.resolve(currentDir, '../../../.env') });
 const app = express();
 const prisma = new PrismaClient();
 const port = Number(process.env.PORT || 8000);
-const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 50;
+// Search ranks every match in memory: fine for the pilot (a few thousand listings).
+const SEARCH_CANDIDATES = 5000;
 const DAY_MS = 86_400_000;
 
 // Fail fast: production refuses to start with example secrets or console sign-in codes.
@@ -40,6 +54,9 @@ const auth = authConfig();
 // Behind a load balancer set TRUST_PROXY to the number of proxies, so per-IP limits see the client.
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
+// REQ-SEO-001: shareable listing pages are the web app's own HTML, so they are mounted before
+// helmet (whose API headers would stop that page's scripts, styles and photos from loading).
+app.use(shareRoutes(prisma));
 app.use(helmet());
 // Cookies cross from the web app to the API, so CORS names the web origin(s) and allows credentials.
 app.use(cors({ origin: auth.webOrigins, credentials: true }));
@@ -164,6 +181,17 @@ app.use('/api/v1', listingRoutes(prisma));
 app.use('/api/v1', moderationRoutes(prisma));
 app.use('/api/v1', availabilityRoutes(prisma));
 app.use('/api/v1', feedbackRoutes(prisma));
+app.use('/api/v1', verificationRoutes(prisma));
+app.use('/api/v1', rateRoutes(prisma));
+app.use('/api/v1', mfaRoutes(prisma));
+app.use('/api/v1', adminRoutes(prisma));
+app.use('/api/v1', notifyRoutes(prisma));
+app.use('/api/v1', dashboardRoutes(prisma));
+app.use('/api/v1', caseRoutes(prisma));
+app.use('/api/v1', userAdminRoutes(prisma));
+app.use('/api/v1', appealRoutes(prisma));
+app.use('/api/v1', agentRoutes(prisma));
+app.use('/api/v1', categoryAdminRoutes(prisma));
 
 app.get(
   '/api/v1/listings',
@@ -185,25 +213,45 @@ app.get(
     const communityId = uuidParam(req.query.communityId);
     const districtId = uuidParam(req.query.districtId);
     const countyId = uuidParam(req.query.countyId);
-    const sort = text(req.query.sort) || 'relevant';
-    const page = Math.max(1, toInt(req.query.page) ?? 1);
-    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, toInt(req.query.limit) ?? DEFAULT_PAGE_SIZE));
+    const sort = (SORTS as string[]).includes(text(req.query.sort)) ? (text(req.query.sort) as Sort) : 'relevant';
+    const limit = Math.min(PAGE_MAX, Math.max(1, toInt(req.query.limit) ?? PAGE_DEFAULT));
+
+    // The same search with another cursor or page size is still the same search.
+    const hash = searchHash({ ...req.query, cursor: undefined, limit: undefined, page: undefined });
+    const rawCursor = text(req.query.cursor);
+    const cursor = rawCursor ? decodeCursor(rawCursor) : null;
+    if (rawCursor && (!cursor || cursor.h !== hash || cursor.s !== sort)) {
+      return sendProblem(res, 400, 'validation_failed', 'This page link no longer matches the search. Start the search again.', {
+        errors: [{ field: 'cursor', code: 'cursor.invalid', message: 'The cursor belongs to another search.' }],
+      });
+    }
+    // Freshness is scored at the time of the first page, so pages do not shift under the reader.
+    const now = cursor ? new Date(cursor.t) : new Date();
 
     const where: Prisma.ListingWhereInput = {
       deletedAt: null,
       status: { in: publicStatuses },
       AND: [{ OR: await freshCategoryWindows() }],
     };
+    const and = where.AND as Prisma.ListingWhereInput[];
 
+    let textSignal: TextSignal | null = null;
     if (q) {
-      // Keyword matches the text, or a community named in it by name or local spelling
-      // ("room in Redlight" finds listings in Red Light).
-      const mentioned = await communityIdsMentionedIn(prisma, q);
-      where.OR = [
-        { title: { contains: q } },
-        { description: { contains: q } },
-        ...(mentioned.length ? [{ communityId: { in: mentioned } }] : []),
-      ];
+      // FULLTEXT (natural-language mode) on title and description gives the relevance. A partial
+      // word ("Paynes") or a community named in the words ("room in Redlight") also matches.
+      const [relevance, mentioned] = await Promise.all([fullTextRelevance(q), communityIdsMentionedIn(prisma, q)]);
+      const districts = mentioned.length
+        ? (await prisma.community.findMany({ where: { id: { in: mentioned } }, select: { districtId: true } })).map((row) => row.districtId)
+        : [];
+      textSignal = { phrase: q, relevance, communities: new Set(mentioned), districts: new Set(districts) };
+      and.push({
+        OR: [
+          ...(relevance.size ? [{ id: { in: [...relevance.keys()] } }] : []),
+          { title: { contains: q } },
+          { description: { contains: q } },
+          ...(mentioned.length ? [{ communityId: { in: mentioned } }] : []),
+        ],
+      });
     }
     if (categoryQuery) {
       // One key, a comma list of keys ("hotel,guest_house" for the Hotels & Guest Houses tile),
@@ -215,21 +263,32 @@ app.get(
     if (countyId) where.countyId = countyId;
     if (districtId) where.districtId = districtId;
     if (communityId) where.communityId = communityId;
-    if (priceMin !== undefined || priceMax !== undefined) {
-      // Amounts are only comparable within one currency. Until the ExchangeRate table and
-      // "≈" conversion exist (REQ-CUR-001), a price filter must name its currency and only
-      // listings priced in that currency are matched.
-      if (currency !== 'USD' && currency !== 'LRD') {
-        return sendProblem(res, 422, 'validation_failed', 'Choose USD or LRD for the price filter.', {
-          errors: [{ field: 'currency', code: 'price.currency_required', message: 'Set currency to USD or LRD when filtering by price.' }],
-        });
-      }
-      where.priceAmountMinor = {
-        ...(priceMin !== undefined ? { gte: BigInt(priceMin) } : {}),
-        ...(priceMax !== undefined ? { lte: BigInt(priceMax) } : {}),
-      };
+
+    // REQ-CUR-001: a price filter in one currency also finds listings in the other, converted
+    // with the latest admin rate; those results carry an "≈" price. Without a rate, only
+    // listings in the chosen currency match.
+    const rate = await latestRate(prisma, new Date());
+    const priceSet = priceMin !== undefined || priceMax !== undefined;
+    if (priceSet && currency !== 'USD' && currency !== 'LRD') {
+      return sendProblem(res, 422, 'validation_failed', 'Choose USD or LRD for the price filter.', {
+        errors: [{ field: 'currency', code: 'price.currency_required', message: 'Set currency to USD or LRD when filtering by price.' }],
+      });
     }
-    if (currency === 'USD' || currency === 'LRD') where.currency = currency;
+    const displayCurrency = currency === 'USD' || currency === 'LRD' ? currency : null;
+    if (priceSet && displayCurrency) {
+      const range = (min?: number, max?: number) => ({ ...(min !== undefined ? { gte: BigInt(min) } : {}), ...(max !== undefined ? { lte: BigInt(max) } : {}) });
+      const other = displayCurrency === 'USD' ? 'LRD' : 'USD';
+      const converted = rate ? convertBounds(priceMin, priceMax, displayCurrency, rate.rate) : null;
+      and.push({
+        OR: [
+          { currency: displayCurrency, priceAmountMinor: range(priceMin, priceMax) },
+          ...(converted ? [{ currency: other as 'USD' | 'LRD', priceAmountMinor: range(converted.min, converted.max) }] : []),
+        ],
+      });
+    } else if (displayCurrency && !rate) {
+      // Asked for one currency with no rate to compare: keep to that currency.
+      where.currency = displayCurrency;
+    }
     if (bedrooms !== undefined) where.bedrooms = { gte: bedrooms };
     if (bathroomType === 'private' || bathroomType === 'shared') where.bathroomType = bathroomType;
     if ((WATER_SOURCES as readonly string[]).includes(waterSource)) where.waterSource = waterSource;
@@ -240,26 +299,82 @@ app.get(
     if (furnished !== undefined) where.furnished = furnished;
     if (verifiedOnly) where.verificationLevel = { in: ['verified', 'certified'] };
 
-    const orderBy: Prisma.ListingOrderByWithRelationInput[] =
-      sort === 'price_asc'
-        ? [{ priceAmountMinor: 'asc' }, { lastConfirmedAt: 'desc' }]
-        : sort === 'newest'
-          ? [{ createdAt: 'desc' }]
-          : sort === 'confirmed'
-            ? [{ lastConfirmedAt: 'desc' }, { createdAt: 'desc' }]
-          : // Most relevant: freshness, then verification, then recency (spec ranking order;
-            // keyword relevance joins first once the FULLTEXT index exists).
-            // Status enum order puts `active` (confirmed on time) before `needs_confirmation`.
-            [{ status: 'asc' }, { verificationLevel: 'desc' }, { lastConfirmedAt: 'desc' }, { createdAt: 'desc' }];
+    // Rank every match (pilot scale: up to SEARCH_CANDIDATES), then cut the page after the cursor.
+    const rows = await prisma.listing.findMany({
+      where,
+      take: SEARCH_CANDIDATES,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        verificationLevel: true,
+        lastConfirmedAt: true,
+        createdAt: true,
+        communityId: true,
+        districtId: true,
+        priceAmountMinor: true,
+        currency: true,
+        dealType: true,
+        description: true,
+        category: { select: { confirmDays: true } },
+        media: { select: { kind: true } },
+      },
+    });
+    const candidates: Candidate[] = rows.map((row) => {
+      const amount = Number(row.priceAmountMinor);
+      return {
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        verificationLevel: row.verificationLevel,
+        lastConfirmedAt: row.lastConfirmedAt ?? row.createdAt,
+        createdAt: row.createdAt,
+        confirmDays: row.dealType === 'sale' ? SALE_WINDOWS.confirmDays : row.category.confirmDays,
+        photos: row.media.filter((item) => item.kind === 'photo').length,
+        hasVideo: row.media.some((item) => item.kind === 'video'),
+        descriptionLength: row.description?.length ?? 0,
+        communityId: row.communityId,
+        districtId: row.districtId,
+        // Price order compares US cents; LRD is converted when a rate exists.
+        priceSortMinor: row.currency === 'LRD' ? (rate ? amount / rate.rate : amount) : amount,
+      };
+    });
+    const { page, hasMore, last } = paginate(candidates, sort, now, textSignal, limit, cursor);
+    const ids = page.map((item) => item.id);
+    const full = await prisma.listing.findMany({ where: { id: { in: ids } }, include: pinInclude });
+    const byId = new Map(full.map((item) => [item.id, item]));
 
-    const [total, items] = await prisma.$transaction([
-      prisma.listing.count({ where }),
-      prisma.listing.findMany({ where, include: pinInclude, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
-    ]);
-
-    res.json({ items: items.map(toPublicListing), page, pageSize, total });
+    res.json({
+      data: ids
+        .map((id) => byId.get(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+        .map((item) => ({
+          ...toPublicListing(item),
+          // "≈" price in the currency the reader filtered by.
+          approxPrice:
+            rate && displayCurrency && item.currency !== displayCurrency
+              ? { currency: displayCurrency, amountMinor: String(approxMinor(Number(item.priceAmountMinor), item.currency, rate.rate)) }
+              : null,
+        })),
+      nextCursor: hasMore && last ? encodeCursor({ v: 1, s: sort, k: last.key, id: last.id, t: now.getTime(), h: hash }) : null,
+      hasMore,
+      total: candidates.length,
+      rate: rate ? { pair: rate.pair, rate: rate.rate, effectiveAt: rate.effectiveAt } : null,
+    });
   }),
 );
+
+/** FULLTEXT relevance (natural-language mode) for live listings matching the words. */
+async function fullTextRelevance(q: string): Promise<Map<string, number>> {
+  const rows = await prisma.$queryRaw<Array<{ id: string; rel: number }>>`
+    SELECT id, MATCH(title, description) AGAINST (${q} IN NATURAL LANGUAGE MODE) AS rel
+    FROM Listing
+    WHERE deletedAt IS NULL AND status IN ('active', 'needs_confirmation')
+      AND MATCH(title, description) AGAINST (${q} IN NATURAL LANGUAGE MODE)
+    ORDER BY rel DESC
+    LIMIT 2000`;
+  return new Map(rows.map((row) => [row.id, Number(row.rel)]));
+}
 
 // Home screen "Featured communities": the communities with the most rooms in search right now.
 app.get(
@@ -343,6 +458,14 @@ app.get(
     res.json({
       item: {
         ...toPublicListing(listing),
+        // REQ-SEO-001: the stable address to share, /l/{county}/{community}/{slug}-{id}.
+        sharePath: listingPath({
+          id: listing.id,
+          title: listing.title,
+          county: listing.county?.name,
+          district: listing.district?.name,
+          community: listing.community?.name,
+        }),
         // No approved, unexpired verification behind the level means no badge.
         verificationLevel: verification ? listing.verificationLevel : 'none',
         verification: verification
@@ -385,6 +508,8 @@ app.listen(port, () => console.log(`MonKPa API listening on http://localhost:${p
 if (process.env.JOBS_ENABLED !== 'false') {
   startModerationJobs(prisma);
   startAvailabilityJobs(prisma);
+  startVerificationJobs(prisma);
+  startOutbox(prisma);
 }
 process.on('SIGINT', async () => {
   await prisma.$disconnect();

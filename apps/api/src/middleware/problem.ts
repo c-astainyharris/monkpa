@@ -12,6 +12,8 @@ export type ProblemFieldError = {
 type ProblemExtras = {
   errors?: ProblemFieldError[];
   headers?: Record<string, string>;
+  /** Extra members for the client (for example an account decision's reason and appeal window). */
+  data?: Record<string, unknown>;
 };
 
 const TITLES: Record<number, string> = {
@@ -27,6 +29,7 @@ const TITLES: Record<number, string> = {
   423: 'Locked',
   429: 'Too many requests',
   500: 'Server error',
+  501: 'Not built yet',
 };
 
 /**
@@ -53,6 +56,7 @@ export function sendProblem(
       code,
       detail,
       ...(extras.errors?.length ? { errors: extras.errors } : {}),
+      ...(extras.data ?? {}),
       requestId,
     });
 }
@@ -86,6 +90,10 @@ export const problemErrorHandler: ErrorRequestHandler = (error, _req, res, _next
   }
   if (transportError?.type === 'entity.too.large') {
     return sendProblem(res, 413, 'too_large', 'The request body is too large.');
+  }
+  // A missing development media file (express.static) is a 404, not a server error.
+  if ((error as { status?: number })?.status === 404) {
+    return sendProblem(res, 404, 'not_found', 'File not found.');
   }
 
   // Keep internal error details in server logs only; never expose stack traces.

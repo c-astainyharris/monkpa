@@ -78,6 +78,13 @@ model User {
  phoneE164 String @unique @db.VarChar(16)
  phoneVerifiedAt DateTime?
  status UserStatus @default(active)
+ // Users admin (spec "Users: restrict or suspend with a reason"): the latest decision, and the
+ // end of its 14-day appeal window. Every change is also in the audit log.
+ statusReason String? @db.VarChar(60)
+ statusNote String? @db.VarChar(1000)
+ statusChangedAt DateTime?
+ statusChangedBy String? @db.Char(36)
+ appealUntil DateTime?
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  profile Profile?
@@ -87,6 +94,27 @@ model User {
  reports Report[]
  listingStatusChanges ListingStatusHistory[]
  sessions Session[]
+ // REQ-ADM-001: staff two-step sign-in (TOTP, RFC 6238). The secret is encrypted at rest
+ // (AES-256-GCM); a pending secret waits until the first code proves the app is set up.
+ totpSecretEnc String? @db.VarChar(255)
+ totpPendingEnc String? @db.VarChar(255)
+ totpEnabledAt DateTime?
+ // The last 30-second step accepted, so one code cannot be used twice.
+ totpLastStep BigInt?
+ totpFailedCount Int @default(0)
+ totpLockedUntil DateTime?
+ recoveryCodes StaffRecoveryCode[]
+ pushSubscriptions PushSubscription[]
+}
+// One-time codes for a staff member who loses their phone. Only hashes are kept.
+model StaffRecoveryCode {
+ id BigInt @id @default(autoincrement())
+ userId String @db.Char(36)
+ codeHash String @db.Char(64)
+ usedAt DateTime?
+ createdAt DateTime @default(now())
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ @@index([userId])
 }
 // REQ-AUTH-001. A sign-in code. Only hashes are stored: phoneHash = HMAC(phone),
 // codeHash = HMAC(challenge id + code). Five wrong attempts lock the number for 15 minutes.
@@ -115,6 +143,9 @@ model Session {
  revokedAt DateTime?
  revokedReason String? @db.VarChar(20)
  deviceLabel String? @db.VarChar(120)
+ // When this sign-in passed the staff two-step check. Admin access lasts 8 hours from here,
+ // and the time carries over when the refresh token rotates.
+ mfaAt DateTime?
  createdAt DateTime @default(now())
  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
  @@index([userId])
@@ -125,6 +156,10 @@ model Profile {
  displayName String @db.VarChar(60)
  whatsappE164 String? @db.VarChar(16)
  avatarPublicId String? @db.VarChar(200)
+ // REQ-NOT-001: optional email for reminders, and what the person wants to receive.
+ email String? @db.VarChar(254)
+ notifyEmail Boolean @default(true)
+ notifyPush Boolean @default(true)
  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 model Role {
@@ -251,11 +286,14 @@ model Listing {
  contacts ContactEvent[]
  reports Report[]
  statusHistory ListingStatusHistory[]
+ verifications Verification[]
  @@index([communityId, status])
  @@index([countyId, status])
  @@index([districtId, status])
  @@index([ownerId, status])
  @@index([status, categoryId, priceAmountMinor])
+ // REQ-SRCH-001: keyword search, MySQL FULLTEXT in natural-language mode.
+ @@fulltext([title, description])
  @@index([deletedAt, status])
  @@index([dealType, status])
 }
@@ -292,16 +330,63 @@ model ListingMedia {
  @@index([listingId, sortOrder])
  @@index([phash])
 }
+// REQ-VER-001. One badge request and its review. `evidence` records what staff checked
+// (photosReviewed, videoReviewed, adminCallAt, ownershipChecked, fieldVisitAt, ...), never
+// the documents themselves; those are VerificationFile rows in private storage.
 model Verification {
  id String @id @default(uuid()) @db.Char(36)
  listingId String @db.Char(36)
  level VerificationLevel
  status VerificationStatus @default(requested)
  evidence Json
+ // Who asked (the lister) and the staff member handling it.
+ requesterId String? @db.Char(36)
+ officerId String? @db.Char(36)
+ // The kind of ownership proof the lister chose (lease, receipt, utility_bill, ...).
+ proofKind String? @db.VarChar(30)
+ // Start of the two-hour call window the lister picked (Liberia time is UTC).
+ callSlotAt DateTime?
+ // Reason code and note of the last staff decision (needs_info, rejected, revoked).
+ reasonCode String? @db.VarChar(60)
+ note String? @db.VarChar(1000)
  decidedAt DateTime?
  expiresAt DateTime?
  createdAt DateTime @default(now())
+ updatedAt DateTime @default(now()) @updatedAt
+ listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+ events VerificationEvent[]
+ files VerificationFile[]
  @@index([listingId, status])
+ @@index([status, callSlotAt])
+ @@index([status, expiresAt])
+}
+// Every step of a verification, for the lister's status screen and the staff timeline.
+model VerificationEvent {
+ id BigInt @id @default(autoincrement())
+ verificationId String @db.Char(36)
+ type String @db.VarChar(40)
+ actorId String? @db.Char(36)
+ note String? @db.VarChar(1000)
+ createdAt DateTime @default(now())
+ verification Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+ @@index([verificationId, createdAt])
+}
+// Ownership proof in private storage (a private Cloudinary folder, or a folder the API never
+// serves publicly in development). Seen only by the super admin through short-lived signed
+// links; every view is written to AuditLog. Deleted 90 days after the decision.
+model VerificationFile {
+ id String @id @default(uuid()) @db.Char(36)
+ verificationId String @db.Char(36)
+ uploadedById String @db.Char(36)
+ storageKey String @db.VarChar(300)
+ format String @db.VarChar(10)
+ bytes Int
+ originalName String? @db.VarChar(120)
+ deletedAt DateTime?
+ createdAt DateTime @default(now())
+ verification Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+ @@index([verificationId])
+ @@index([deletedAt, createdAt])
 }
 model Favorite {
  userId String @db.Char(36)
@@ -328,6 +413,9 @@ model Report {
  reason ReportReason
  note String? @db.VarChar(1000)
  caseId String? @db.Char(36)
+ // What came of it, for the reporter: upheld, not_upheld or lister_warned.
+ outcome String? @db.VarChar(30)
+ resolvedAt DateTime?
  // "listingId:reporterId" while the report is open, NULL once resolved: one open report per user per listing.
  openKey String? @unique @db.VarChar(80)
  createdAt DateTime @default(now())
@@ -343,12 +431,51 @@ model ModerationCase {
  claimedBy String? @db.Char(36)
  claimedUntil DateTime?
  createdAt DateTime @default(now())
+ // Reports and cases screen: how it ended and who decided.
+ outcome String? @db.VarChar(30)
+ resolvedAt DateTime?
+ resolvedBy String? @db.Char(36)
+ actions ModerationAction[]
  @@index([status, priority, createdAt])
+}
+// Every step a staff member took on a case (claim, hold, dismiss, remove, warn).
+model ModerationAction {
+ id BigInt @id @default(autoincrement())
+ caseId String @db.Char(36)
+ actorId String @db.Char(36)
+ action String @db.VarChar(30)
+ reasonCode String? @db.VarChar(60)
+ note String? @db.VarChar(1000)
+ createdAt DateTime @default(now())
+ moderationCase ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+ @@index([caseId, createdAt])
+}
+// An appeal against an account restriction or suspension, or a listing removed after a report,
+// within 14 days of the decision (spec: "the decision can be appealed within 14 days").
+model Appeal {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String @db.Char(36)
+ // "account" or "listing"
+ kind String @db.VarChar(10)
+ listingId String? @db.Char(36)
+ message String @db.VarChar(1000)
+ // open, upheld (decision stands) or overturned
+ status String @default("open") @db.VarChar(12)
+ // One open appeal per account or listing: "account:<userId>" or "listing:<listingId>"; NULL once decided.
+ openKey String? @unique @db.VarChar(50)
+ decidedAt DateTime?
+ decidedBy String? @db.Char(36)
+ decisionNote String? @db.VarChar(1000)
+ createdAt DateTime @default(now())
+ @@index([status, createdAt])
+ @@index([userId])
 }
 model SystemSetting {
  key String @id @db.VarChar(80)
  value Json
  version Int @default(1)
+ // REQ-ADM-001: who last changed it (the audit log keeps every change with old and new value).
+ updatedBy String? @db.Char(36)
  updatedAt DateTime @updatedAt
 }
 model AuditLog {
@@ -363,9 +490,13 @@ model AuditLog {
  // Reason code and note for staff decisions (REQ-MOD-001: actor, before, after and reason).
  reason String? @db.VarChar(60)
  note String? @db.VarChar(1000)
+ // REQ-ADM-001: the caller's address for staff sign-ins and settings changes.
+ ip String? @db.VarChar(45)
  requestId String @db.Char(36)
  @@index([entityType, entityId])
  @@index([actorId, occurredAt])
+ @@index([action, occurredAt])
+ @@index([occurredAt])
 }
 // REQ-AVL-001. One-tap "still available?" link sent to the owner: 128-bit random token,
 // stored as a SHA-256 hash, single use, 72 hours. Answering needs no sign-in.
@@ -403,4 +534,115 @@ model Feedback {
  createdAt DateTime @default(now())
  @@index([status, createdAt])
  @@index([ipHash, createdAt])
+}
+// REQ-CUR-001 / REQ-SRCH-001: the dated USD/LRD reference rate the super admin sets. A price
+// filter in one currency also finds listings priced in the other, converted with the latest
+// rate and marked "≈". Rows are kept as history; the newest effectiveAt wins.
+model ExchangeRate {
+ id BigInt @id @default(autoincrement())
+ // "USD/LRD": how many Liberian dollars one US dollar buys.
+ pair String @db.Char(7)
+ rate Decimal @db.Decimal(12, 4)
+ source String @db.VarChar(120)
+ effectiveAt DateTime
+ setBy String @db.Char(36)
+ createdAt DateTime @default(now())
+ @@index([pair, effectiveAt])
+}
+// REQ-NOT-001: a browser that agreed to receive MonKpa notifications (Web Push).
+model PushSubscription {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String @db.Char(36)
+ endpoint String @unique @db.VarChar(500)
+ p256dh String @db.VarChar(200)
+ auth String @db.VarChar(100)
+ userAgent String? @db.VarChar(200)
+ createdAt DateTime @default(now())
+ lastSuccessAt DateTime?
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ @@index([userId])
+}
+// REQ-NOT-001: every message to a person, one row per channel. It is also the send queue:
+// the outbox job picks rows that are due, sends them and records the result. Up to 3
+// attempts with backoff, then "failed" (kept for the admin's message log).
+model Notification {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String? @db.Char(36)
+ // push, email or sms; "none" records that the person had no way to receive it.
+ channel String @db.VarChar(10)
+ template String @db.VarChar(60)
+ // queued, sending, sent, failed, skipped
+ status String @db.VarChar(12)
+ dedupeKey String @unique @db.VarChar(160)
+ destination String? @db.VarChar(500)
+ subject String? @db.VarChar(200)
+ body String @db.Text
+ url String? @db.VarChar(500)
+ attempts Int @default(0)
+ sendAfter DateTime @default(now())
+ providerRef String? @db.VarChar(120)
+ lastError String? @db.VarChar(500)
+ createdAt DateTime @default(now())
+ sentAt DateTime?
+ @@index([status, sendAfter])
+ @@index([userId, channel, createdAt])
+ @@index([createdAt])
+}
+// REQ-DASH-001: one row per listing, day and viewer, so a view counts once per session per
+// day. The viewer is a hash of the signed-in user or of an anonymous visitor cookie, never
+// the raw id. Owners' own views and known bots are not recorded.
+model ListingView {
+ listingId String @db.Char(36)
+ day DateTime @db.Date
+ viewerHash String @db.Char(64)
+ createdAt DateTime @default(now())
+ @@id([listingId, day, viewerHash])
+ @@index([listingId, day])
+}
+// Field agents (spec: "Field agent: list a room for an owner with consent; record site visits";
+// admin console: "Field agents: assign communities, see listings created on owners' behalf").
+model AgentCommunity {
+ agentId String @db.Char(36)
+ communityId String @db.Char(36)
+ assignedBy String @db.Char(36)
+ assignedAt DateTime @default(now())
+ @@id([agentId, communityId])
+ @@index([communityId])
+}
+// A listing a field agent made for an owner: the consent the agent recorded, and the owner's
+// answer to the SMS link ("the owner gets an SMS to confirm"). The listing is not approved
+// until the owner confirms.
+model ListingConsent {
+ listingId String @id @db.Char(36)
+ agentId String @db.Char(36)
+ ownerId String @db.Char(36)
+ // in_person, phone_call or written
+ method String @db.VarChar(20)
+ note String? @db.VarChar(500)
+ consentAt DateTime
+ tokenHash String? @unique @db.Char(64)
+ tokenExpiresAt DateTime?
+ sends Int @default(0)
+ lastSentAt DateTime?
+ // confirmed or declined; NULL while waiting
+ answer String? @db.VarChar(10)
+ answeredAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([agentId, createdAt])
+}
+// A site visit recorded on the spot by a field agent (or staff): the phone's GPS position and
+// its distance from the listing pin. The super admin uses it for MonKpa Certified (50 m).
+model SiteVisit {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ agentId String @db.Char(36)
+ lat Decimal @db.Decimal(9, 6)
+ lng Decimal @db.Decimal(9, 6)
+ accuracyM Int?
+ distanceM Int
+ photosMatch Boolean
+ note String? @db.VarChar(500)
+ visitedAt DateTime @default(now())
+ @@index([listingId, visitedAt])
+ @@index([agentId, visitedAt])
 }

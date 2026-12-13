@@ -128,3 +128,15 @@ export function badgeOf(level: BadgeLevel): { label: string; icon: 'verified' | 
   if (level === 'verified') return { label: 'Verified', icon: 'verified', className: 'bg-success-container text-on-success-container' };
   return null;
 }
+
+// ---------- Verification call windows (REQ-VER-001) ----------
+
+/** Call windows are shown in Liberia time (GMT, no daylight saving). */
+const LIBERIA = 'Africa/Monrovia';
+export function windowLabel(startsAt: string, endsAt?: string) {
+  const start = new Date(startsAt);
+  const end = endsAt ? new Date(endsAt) : new Date(start.getTime() + 2 * 3_600_000);
+  const day = start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: LIBERIA });
+  const time = (date: Date) => date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: LIBERIA });
+  return `${day} · ${time(start)} – ${time(end)}`;
+}

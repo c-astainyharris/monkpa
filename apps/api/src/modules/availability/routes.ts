@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router, type Response } from 'express';
+import { refuseRestricted } from '../cases/users.js';
 import { ListingStatus, Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { sendProblem } from '../../middleware/problem.js';
@@ -7,14 +8,15 @@ import { actorOf, requireRole, requireUser } from '../../middleware/auth.js';
 import { asyncRoute, isUuid } from '../../lib/http.js';
 import { authConfig } from '../auth/config.js';
 import { recordStatus } from '../listings/routes.js';
+import { notify } from '../notify/service.js';
 import {
   ALREADY_RENTED_REPORTS,
   ALREADY_RENTED_WINDOW_MS,
   CONFIRM_TOKEN_HOURS,
   DAY_MS,
   FRESHNESS_STATUSES,
+  LAST_REMINDER_MS,
   REQUEST_WINDOW_MS,
-  confirmMessage,
   confirmedDates,
   freshnessSteps,
   hashConfirmToken,
@@ -34,41 +36,55 @@ const webOrigin = () => authConfig().webOrigins[0] ?? '';
 // ---------- Sending the confirm request ----------
 
 /**
- * Text the owner a one-tap link. The spec sends it by SMS (WhatsApp where approved); only the
- * development console sender exists so far, as for sign-in codes. Returns the link so tests and
- * the development log can use it.
+ * Why the owner gets a confirm link (REQ-NOT-001 picks the channels):
+ *   reminder  the listing just became "not recently confirmed" (push and email)
+ *   last      two days before it leaves search: the one reminder that may also go by SMS
+ *   hidden    it left search (push and email)
+ *   asked     a seeker asked, or someone reported it already rented (push and email)
  */
-async function deliver(phoneE164: string, message: string) {
-  if (authConfig().otpMode === 'console') {
-    console.log(`[sms] to ${phoneE164}: ${message}  (OTP_MODE=console, development only)`);
-  } else {
-    console.warn('[sms] confirm request not sent: no SMS provider is configured yet.');
-  }
-}
+export type ConfirmKind = 'reminder' | 'last' | 'hidden' | 'asked';
+const TEMPLATE_FOR: Record<ConfirmKind, string> = {
+  reminder: 'availability.reminder',
+  last: 'availability.last_reminder',
+  hidden: 'availability.hidden',
+  asked: 'availability.asked',
+};
 
 export type ConfirmRequest = { sent: boolean; url?: string };
 
 /**
  * Create a confirm link for a listing and send it to the owner. At most one open link a day per
- * listing, so reports and requests cannot flood an owner with messages.
+ * listing, so reports and requests cannot flood an owner with messages. The last reminder also
+ * has a once-per-cycle key (`dedupeKey`).
  */
-export async function sendConfirmRequest(prisma: PrismaClient, listingId: string, now = new Date()): Promise<ConfirmRequest> {
+export async function sendConfirmRequest(prisma: PrismaClient, listingId: string, now = new Date(), kind: ConfirmKind = 'reminder', dedupeKey?: string): Promise<ConfirmRequest> {
   const listing = await prisma.listing.findFirst({
     where: { id: listingId, deletedAt: null, status: { in: LIVE } },
-    select: { id: true, title: true, owner: { select: { phoneE164: true } } },
+    select: { id: true, title: true, ownerId: true },
   });
   if (!listing) return { sent: false };
+  // One link a day per listing: an owner who just got one is not messaged again (this also
+  // keeps the last reminder from following a first reminder within the same day).
   const open = await prisma.confirmToken.findFirst({
     where: { listingId, usedAt: null, expiresAt: { gt: now }, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
     select: { tokenHash: true },
   });
   if (open) return { sent: false };
+  if (kind === 'last' && dedupeKey && (await prisma.notification.count({ where: { dedupeKey: { startsWith: `${dedupeKey}:` } } }))) {
+    return { sent: false };
+  }
   const { token, hash } = newConfirmToken();
   await prisma.confirmToken.create({
     data: { tokenHash: hash, listingId, expiresAt: new Date(now.getTime() + CONFIRM_TOKEN_HOURS * 3_600_000), createdAt: now },
   });
   const url = `${webOrigin()}/confirm/${token}`;
-  await deliver(listing.owner.phoneE164, confirmMessage(listing.title, url));
+  await notify(prisma, {
+    userId: listing.ownerId,
+    template: TEMPLATE_FOR[kind],
+    data: { title: listing.title, url },
+    dedupeKey: dedupeKey ?? `confirm:${listing.id}:${kind}:${hash.slice(0, 16)}`,
+    now,
+  });
   return { sent: true, url };
 }
 
@@ -123,8 +139,17 @@ export async function runFreshness(prisma: PrismaClient, now = new Date()): Prom
     select: { id: true, status: true, dealType: true, lastConfirmedAt: true, category: { select: { confirmDays: true, hideDays: true, expireDays: true } } },
   });
   for (const listing of candidates) {
-    const steps = freshnessSteps(listing.status, listing.lastConfirmedAt!, windowsFor(listing.category, listing.dealType), now);
-    if (!steps.length) continue;
+    const windows = windowsFor(listing.category, listing.dealType);
+    const steps = freshnessSteps(listing.status, listing.lastConfirmedAt!, windows, now);
+    if (!steps.length) {
+      // REQ-NOT-001: the last reminder, two days before the listing leaves search, once per cycle.
+      const hideAt = listing.lastConfirmedAt!.getTime() + windows.hideDays * DAY_MS;
+      if (listing.status === ListingStatus.needs_confirmation && now.getTime() >= hideAt - LAST_REMINDER_MS && now.getTime() < hideAt) {
+        const sent = await sendConfirmRequest(prisma, listing.id, now, 'last', `avl-last:${listing.id}:${listing.lastConfirmedAt!.getTime()}`);
+        if (sent.sent) result.requestsSent += 1;
+      }
+      continue;
+    }
     const final = steps[steps.length - 1].to;
     const moved = await prisma.$transaction(async (tx) => {
       // Guarded on the status read above: an owner confirming at the same moment wins.
@@ -141,7 +166,7 @@ export async function runFreshness(prisma: PrismaClient, now = new Date()): Prom
     if (final === ListingStatus.hidden) result.hidden += 1;
     if (final === ListingStatus.expired) result.expired += 1;
     if (final === ListingStatus.needs_confirmation || final === ListingStatus.hidden) {
-      if ((await sendConfirmRequest(prisma, listing.id, now)).sent) result.requestsSent += 1;
+      if ((await sendConfirmRequest(prisma, listing.id, now, final === ListingStatus.hidden ? 'hidden' : 'reminder')).sent) result.requestsSent += 1;
     }
   }
   return result;
@@ -166,7 +191,7 @@ export function startAvailabilityJobs(prisma: PrismaClient) {
  * recently confirmed". A reply is a confirmation after the reports were made.
  */
 export async function onAlreadyRentedReport(prisma: PrismaClient, listingId: string, actorId: string, requestId: string, now = new Date()) {
-  const request = await sendConfirmRequest(prisma, listingId, now);
+  const request = await sendConfirmRequest(prisma, listingId, now, 'asked');
   const listing = await prisma.listing.findUnique({ where: { id: listingId }, select: { status: true, lastConfirmedAt: true } });
   if (!listing || listing.status !== ListingStatus.active) return { marked: false, ...request };
   const since = new Date(Math.max(now.getTime() - ALREADY_RENTED_WINDOW_MS, listing.lastConfirmedAt?.getTime() ?? 0));
@@ -188,6 +213,8 @@ const answerSchema = z.object({ answer: z.enum(['available', 'rented', 'sold', '
 export function availabilityRoutes(prisma: PrismaClient) {
   const router = Router();
   const authed = requireUser(prisma);
+  // Reports and users admin: a restricted account cannot do these.
+  const restricted = refuseRestricted(prisma);
   const requestIdOf = (res: Response) => String(res.locals.requestId ?? randomUUID());
 
   /** A token that exists, is unused and has not expired; otherwise the problem to send. */
@@ -273,6 +300,7 @@ export function availabilityRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/availability-requests',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const id = String(req.params.id);
@@ -291,7 +319,7 @@ export function availabilityRoutes(prisma: PrismaClient) {
         return sendProblem(res, 429, 'rate_limited', 'You already asked about this listing today.', { headers: { 'Retry-After': String(retry) } });
       }
       await prisma.availabilityRequest.create({ data: { listingId: listing.id, requesterId: userId, createdAt: now } });
-      await sendConfirmRequest(prisma, listing.id, now);
+      await sendConfirmRequest(prisma, listing.id, now, 'asked');
       res.status(201).json({ requested: true });
     }),
   );

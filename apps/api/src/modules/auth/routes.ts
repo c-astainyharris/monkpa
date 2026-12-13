@@ -1,3 +1,4 @@
+import { ACCOUNT_REASONS, appealToken, reasonLabel } from '../cases/rules.js';
 import { Router, type Request, type Response } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { Prisma } from '@prisma/client';
@@ -224,7 +225,21 @@ export function authRoutes(prisma: PrismaClient): Router {
         user = await prisma.user.update({ where: { id: user.id }, data: { phoneVerifiedAt: new Date() } });
       }
       if (user.status === 'suspended' || user.status === 'deleted') {
-        return sendProblem(res, 403, 'account_suspended', 'This account cannot sign in. Contact MonKpa support.');
+        // The number is proven, so a suspended person learns why and may appeal within 14 days
+        // (with a 30-minute appeal token instead of a session).
+        const canAppeal = user.status === 'suspended' && Boolean(user.appealUntil && user.appealUntil > new Date());
+        const reasons = ACCOUNT_REASONS.suspended as Record<string, string>;
+        return sendProblem(res, 403, 'account_suspended', 'This account is suspended and cannot sign in.', {
+          data:
+            user.status === 'suspended'
+              ? {
+                  reason: reasonLabel(reasons, user.statusReason),
+                  note: user.statusNote,
+                  appealUntil: user.appealUntil?.toISOString() ?? null,
+                  appealToken: canAppeal ? appealToken(authConfig().otpSecret, user.id) : null,
+                }
+              : {},
+        });
       }
 
       const session = await startSession(prisma, user.id, req.get('user-agent'));

@@ -96,6 +96,8 @@ export function ListingCard({
   const href = `/listing/${listing.id}`;
   const badge = badgeOf(listing.verificationLevel);
   const price = priceLabel(listing.priceAmountMinor, listing.currency, listing.pricePeriod);
+  // Search in the other currency: the converted price, marked "≈" (REQ-CUR-001).
+  const approx = listing.approxPrice ? `≈ ${priceLabel(listing.approxPrice.amountMinor, listing.approxPrice.currency, listing.pricePeriod)}` : null;
   const fields = categories?.find((item) => item.key === listing.categoryKey)?.fields ?? [];
   const facts = cardFacts(listing as unknown as Record<string, unknown>, listing.categoryKey, fields);
   const photo = listing.media[0]?.thumbUrl ?? listing.media[0]?.url;
@@ -110,7 +112,10 @@ export function ListingCard({
         </Link>
         <div className="p-gutter-md flex-1 flex flex-col gap-gutter-xs min-w-0">
           <div className="flex items-baseline justify-between gap-gutter-sm">
-            <span className="font-headline text-headline-md text-light-primary tabular-nums">{price}</span>
+            <span className="flex flex-col">
+              <span className="font-headline text-headline-md text-light-primary tabular-nums">{price}</span>
+              {approx && <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums">{approx}</span>}
+            </span>
             {badge && <span className={`px-gutter-xs py-0.5 rounded-sm ${badge.className} font-label text-label-sm`}>{badge.label}</span>}
           </div>
           <Link to={href} className="font-title text-title-md text-light-on-surface hover:text-light-primary">
@@ -142,7 +147,10 @@ export function ListingCard({
         <FavButton id={listing.id} title={listing.title} />
       </div>
       <div className="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
-        <span className="font-headline text-headline-md text-light-primary tabular-nums">{price}</span>
+        <span className="flex items-baseline flex-wrap gap-x-gutter-sm">
+          <span className="font-headline text-headline-md text-light-primary tabular-nums">{price}</span>
+          {approx && <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums" title="Converted with MonKpa's reference rate">{approx}</span>}
+        </span>
         <Link to={href} className="font-title text-title-md text-light-on-surface hover:text-light-primary block">
           {listing.title}
         </Link>

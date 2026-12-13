@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express';
 import { ListingStatus, Prisma, type PrismaClient } from '@prisma/client';
+import { refuseRestricted } from '../cases/users.js';
 import { z } from 'zod';
 import { sendProblem } from '../../middleware/problem.js';
 import { actorOf, requireUser } from '../../middleware/auth.js';
@@ -84,6 +85,8 @@ const tapSchema = z
 export function engagementRoutes(prisma: PrismaClient) {
   const router = Router();
   const authed = requireUser(prisma);
+  // Reports and users admin: a restricted account cannot do these.
+  const restricted = refuseRestricted(prisma);
 
   // A hidden listing's page still opens (REQ-AVL-001), so its owner can still be reached.
   const findPublicListing = (id: string) =>
@@ -102,6 +105,7 @@ export function engagementRoutes(prisma: PrismaClient) {
   router.post(
     '/listings/:id/contact-reveal',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const id = String(req.params.id ?? '');
@@ -260,6 +264,7 @@ export function engagementRoutes(prisma: PrismaClient) {
   router.post(
     '/reports',
     authed,
+    restricted,
     asyncRoute(async (req, res) => {
       const { userId } = actorOf(res.locals);
       const body = reportSchema.parse(req.body);

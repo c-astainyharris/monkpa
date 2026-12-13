@@ -106,12 +106,791 @@ paths:
       responses:
         '200': { description: 'Counts moved to needs_confirmation, hidden and expired, and links sent' }
         '403': { $ref: '#/components/responses/Problem' }
+  # ---------- REQ-VER-001 Verified and Certified badges ----------
+  /listings/{id}/verification:
+    get:
+      operationId: getVerificationScreen
+      summary: The owner's badge screen for one listing - eligibility (live, 3-5 photos, video, one open request, renewal 14 days before the end), current badge, latest request, free call windows and proof kinds.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ listing, eligibility: { eligible, missing[] }, badge, request, slots[], proofKinds[], rules }' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /verifications:
+    post:
+      operationId: requestVerification
+      summary: Ask for the Verified badge (requested). The call window must be one of the free windows.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [listingId, proofKind, callSlotAt]
+              properties:
+                listingId: { type: string, format: uuid }
+                proofKind: { type: string, enum: [lease, receipt, utility_bill, authorisation, community_leader] }
+                callSlotAt: { type: string, format: date-time }
+      responses:
+        '201': { description: '{ item: VerificationRequest } (owner view: status, proof file names, staff note when needs_info, rejected or revoked)' }
+        '409': { description: 'request.open - a request is already in progress', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'listing.not_active, photos.count, video.required, badge.current or call_slot.unavailable', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /verifications/{id}:
+    get:
+      operationId: getVerification
+      summary: The owner's own request.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ item: VerificationRequest }' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /verifications/{id}/files/sign:
+    post:
+      operationId: signProofUpload
+      summary: Where to upload one proof file - signed parameters for a private ("authenticated") Cloudinary upload, or the local route in development. Open requests only, 5 files at most.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ mode: cloudinary, uploadUrl, fields, rules } or { mode: local, uploadUrl, rules }' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { description: proof.max }
+  /verifications/{id}/files:
+    post:
+      operationId: registerProofUpload
+      summary: Register a finished Cloudinary proof upload (signature checked; must be in this request's private folder). A request waiting for more proof goes back to in_progress.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: '{ item: VerificationRequest }' }
+        '422': { description: proof.invalid }
+  /verifications/{id}/files/local:
+    post:
+      operationId: uploadProofLocal
+      summary: Development only (MEDIA_MODE=local) - the file is the request body (image/jpeg, png, webp, heic or application/pdf, 10 MB). Saved outside the public /media folder.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: X-File-Name, schema: { type: string, maxLength: 120 } }
+      responses:
+        '201': { description: '{ item: VerificationRequest }' }
+        '415': { description: 'proof.type - not a photo or a readable PDF' }
+  /verification-files/{fileId}:
+    get:
+      operationId: getProofFile
+      summary: Development storage only - one proof file through its 5-minute signed link (no cookie; the signature is the permission). Never cached.
+      parameters:
+        - { in: path, name: fileId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: exp, required: true, schema: { type: integer } }
+        - { in: query, name: sig, required: true, schema: { type: string } }
+      responses:
+        '200': { description: The file }
+        '403': { description: link_expired }
+  /admin/verifications:
+    get:
+      operationId: getVerificationQueue
+      summary: Super admin queue - open (earliest call first), approved (soonest to end) or closed.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [open, approved, closed] } }
+      responses:
+        '200': { description: '{ status, items[] }' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/verifications/{id}:
+    get:
+      operationId: getAdminVerification
+      summary: One request for review - listing photos and video, pin, lister, proof file details (no links), timeline, earlier requests, reason codes.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ item }' }
+  /admin/verifications/{id}/files/{fileId}/link:
+    post:
+      operationId: openProofFile
+      summary: A link to one proof file that works for 5 minutes. The view is written to the audit log first (verification.proof_viewed).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: fileId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ url, expiresAt, format }' }
+        '410': { description: 'proof.deleted - removed under the 90-day rule' }
+  /admin/verifications/{id}/start:
+    post:
+      operationId: startVerification
+      summary: Call booked or started (requested or needs_info → in_progress).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ id, status, level, expiresAt, listingBadge }' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/verifications/{id}/needs-info:
+    post:
+      operationId: askForProof
+      summary: Ownership proof missing or unclear (→ needs_info). The note is shown to the lister and sent by SMS.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [note], properties: { note: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: Asked }
+  /admin/verifications/{id}/approve:
+    post:
+      operationId: approveVerification
+      summary: Approve from in_progress. Verified lasts 60 days; Certified lasts 90 and needs the site-visit GPS within 50 m of the pin.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level, checklist]
+              properties:
+                level: { type: string, enum: [verified, certified] }
+                checklist:
+                  type: object
+                  required: [photosMatch, videoMatch, callCompleted, proofAccepted]
+                  properties:
+                    photosMatch: { type: boolean }
+                    videoMatch: { type: boolean }
+                    callCompleted: { type: boolean }
+                    proofAccepted: { type: boolean }
+                callAt: { type: string, format: date-time }
+                visit: { type: object, properties: { lat: { type: number }, lng: { type: number }, at: { type: string, format: date-time } } }
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: '{ id, status: approved, level, expiresAt, listingBadge }' }
+        '409': { description: 'invalid_transition (start the call first) or listing.not_live' }
+        '422': { description: 'needs_info (no proof, or proof not accepted), call.required, media.unchecked, media.required, visit.required, visit.too_far' }
+  /admin/verifications/{id}/reject:
+    post:
+      operationId: rejectVerification
+      summary: Close a request with a reason (proof_not_accepted, call_unreachable, media_mismatch, suspected_fraud, other + note). The listing stays live without a badge.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [reasonCode], properties: { reasonCode: { type: string }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200': { description: Rejected }
+  /admin/verifications/{id}/revoke:
+    post:
+      operationId: revokeVerification
+      summary: Remove a live badge at once for fraud (fraud_confirmed, proof_forged, ownership_changed, other). A note is required; the lister is told and may appeal within 14 days.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [reasonCode, note], properties: { reasonCode: { type: string }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200': { description: Revoked }
+  /admin/jobs/verifications:
+    post:
+      operationId: runVerificationJob
+      summary: Run the hourly badge job now - end badges past their date and delete proof 90 days after the decision (kept while a moderation case is open).
+      responses:
+        '200': { description: '{ expired, proofDeleted }' }
+  # ---------- REQ-CUR-001 USD/LRD reference rate ----------
+  /exchange-rates/latest:
+    get:
+      operationId: getLatestRate
+      summary: The USD/LRD rate in effect (Liberian dollars per US dollar), or null.
+      responses:
+        '200': { description: '{ item: { pair, rate, source, effectiveAt } | null }' }
+  /admin/exchange-rates:
+    get:
+      operationId: getRateHistory
+      summary: Current rate and the last 20 set (super admin).
+      responses:
+        '200': { description: '{ current, stale, ageDays, items[] } - stale when no rate is newer than 7 days' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: setRate
+      summary: Set today's rate (super admin). Source required; the date defaults to now. Earlier rates are kept; the change is audited (exchange_rate.set).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rate, source]
+              properties:
+                rate: { type: number, minimum: 50, maximum: 1000 }
+                source: { type: string, minLength: 3, maxLength: 120 }
+                effectiveAt: { type: string, format: date-time }
+      responses:
+        '201': { description: '{ item }' }
+        '422': { $ref: '#/components/responses/Problem' }
+  # ---------- REQ-ADM-001 staff two-step sign-in, settings, audit ----------
+  /auth/mfa/status:
+    get:
+      operationId: getMfaStatus
+      summary: For the signed-in user - staff or not, whether the authenticator code is required, set up and checked on this sign-in (8 hours).
+      responses:
+        '200': { description: '{ staff, required, enrolled, verified, verifiedUntil, lockedUntil }' }
+  /auth/mfa/setup:
+    post:
+      operationId: startMfaSetup
+      summary: Staff only. A new authenticator secret (pending until confirmed). Moving to a new phone needs a current code in the body.
+      responses:
+        '200': { description: '{ secret, otpauthUri, account, issuer }' }
+        '409': { description: 'mfa.enrolled - send a current code to move it' }
+  /auth/mfa/enable:
+    post:
+      operationId: enableMfa
+      summary: Confirm setup with the first 6-digit code. Returns ten one-time recovery codes (shown once) and marks this sign-in checked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [code], properties: { code: { type: string, pattern: '^\\d{6}$' } } }
+      responses:
+        '200': { description: '{ recoveryCodes[], verifiedUntil }' }
+        '422': { description: invalid_code }
+  /auth/mfa/verify:
+    post:
+      operationId: verifyMfa
+      summary: The two-step check after phone sign-in (code or recovery code). Opens staff routes for 8 hours on this sign-in. Five wrong codes lock it for 15 minutes; each code works once. Audited (staff.sign_in).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { code: { type: string }, recoveryCode: { type: string } } }
+      responses:
+        '200': { description: '{ verifiedUntil, recoveryCodesLeft }' }
+        '422': { description: invalid_code }
+        '429': { description: locked (Retry-After) }
+  /admin/settings:
+    get:
+      operationId: getSettings
+      summary: Every System Setting and feature switch with value, default, type, group, label, range, lock, version and last editor (super admin).
+      responses:
+        '200': { description: '{ items[] }' }
+        '403': { description: 'forbidden, mfa_required or mfa_setup_required' }
+  /admin/settings/{key}:
+    patch:
+      operationId: changeSetting
+      summary: Change one setting (super admin). Needs a reason, the current version and a fresh authenticator code. Audited with old and new value.
+      parameters:
+        - { in: path, name: key, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value, reason, version]
+              properties:
+                value: { oneOf: [{ type: boolean }, { type: number }, { type: string }] }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                version: { type: integer }
+                code: { type: string, pattern: '^\\d{6}$' }
+      responses:
+        '200': { description: '{ key, value, version }' }
+        '403': { description: 'mfa_step_up_required (no code) or setting.locked (admin.mfa_required)' }
+        '409': { description: 'conflict - stale version' }
+        '422': { description: 'validation_failed or invalid_code' }
+  /admin/audit-logs:
+    get:
+      operationId: getAuditLog
+      summary: The audit log, newest first (super admin). Filters - actor (id, phone or name), action prefix, entityType, entityId, from/to (YYYY-MM-DD). Cursor paging.
+      parameters:
+        - { in: query, name: actor, schema: { type: string } }
+        - { in: query, name: action, schema: { type: string } }
+        - { in: query, name: entityType, schema: { type: string } }
+        - { in: query, name: entityId, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: '{ data[], nextCursor, hasMore }' }
+  # ---------- REQ-NOT-001 notifications ----------
+  /notifications/push-key:
+    get:
+      operationId: getPushKey
+      summary: The VAPID public key browsers need to subscribe, or null when push is not set up.
+      responses:
+        '200': { description: '{ publicKey: string | null }' }
+  /users/me/notifications:
+    get:
+      operationId: getNotificationSettings
+      summary: Email, email and push choices, number of devices with push, and whether push is available.
+      responses:
+        '200': { description: '{ email, notifyEmail, notifyPush, pushDevices, pushAvailable }' }
+    patch:
+      operationId: updateNotificationSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, nullable: true }
+                notifyEmail: { type: boolean }
+                notifyPush: { type: boolean }
+      responses:
+        '200': { description: '{ email, notifyEmail, notifyPush }' }
+        '409': { description: profile_required }
+  /users/me/notifications/test:
+    post:
+      operationId: sendTestNotification
+      summary: Send a test to the person's push devices and email (once a minute).
+      responses:
+        '202': { description: '{ channels: [push, email] }' }
+        '422': { description: 'notify.no_channel - no push device or email' }
+  /users/me/push-subscriptions:
+    post:
+      operationId: savePushSubscription
+      summary: Save this browser's push subscription (PushSubscription.toJSON()). 10 devices at most.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: { type: string, format: uri }
+                keys: { type: object, properties: { p256dh: { type: string }, auth: { type: string } } }
+      responses:
+        '201': { description: Saved }
+        '200': { description: Already saved (updated) }
+    delete:
+      operationId: removePushSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [endpoint], properties: { endpoint: { type: string } } }
+      responses:
+        '204': { description: Removed }
+  /admin/notifications:
+    get:
+      operationId: getMessageLog
+      summary: Super admin message log - 100 newest with a status (failed, queued, sent, skipped), 7-day counts by status and channel, and the providers in use. Phone and email partly hidden.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [failed, queued, sent, skipped], default: failed } }
+      responses:
+        '200': { description: '{ status, providers, counts[], items[] }' }
+  /admin/notifications/{id}/retry:
+    post:
+      operationId: retryMessage
+      summary: Put a failed message back in the queue and run the outbox.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ sent, retried, failed }' }
+        '409': { description: Only failed messages can be retried }
+  /admin/jobs/outbox:
+    post:
+      operationId: runOutbox
+      summary: Send every due message now (super admin).
+      responses:
+        '200': { description: '{ sent, retried, failed }' }
+  # ---------- Admin console: locations and categories ----------
+  /admin/categories:
+    get:
+      operationId: listAdminCategories
+      summary: "Every category with on/off, name, group, order, freshness days, number of form fields, whether it is ready to switch on, and live/all listing counts. super_admin, admin."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/categories/{key}:
+    patch:
+      operationId: updateCategory
+      summary: "Super admin: enabled, label, sortOrder, confirmDays, hideDays, expireDays. Days must run confirm < hide < expire. Audited."
+      parameters:
+        - { in: path, name: key, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { enabled: { type: boolean }, label: { type: string }, sortOrder: { type: integer }, confirmDays: { type: integer }, hideDays: { type: integer }, expireDays: { type: integer } } }
+      responses:
+        '200': { description: 'The category and a notice (live listings stay up; when new days apply)' }
+        '422': { description: 'category.not_ready, category.required, validation_failed' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/locations/counties:
+    get:
+      operationId: listAdminCounties
+      summary: "Counties with district, community and live listing counts. super_admin, admin."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/locations/counties/{id}/districts:
+    get:
+      operationId: listAdminDistricts
+      summary: "Districts of a county with community and live listing counts."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/locations/districts/{id}/communities:
+    get:
+      operationId: listAdminCommunities
+      summary: "Communities of a district with spellings, source, waiting review, live and all listings, and field agents."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/locations/communities/{id}/merge:
+    post:
+      operationId: mergeCommunity
+      summary: "Super admin: merge into another community in the same county. Listings and agent assignments move; the old name becomes a spelling. Audited."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [intoId], additionalProperties: false, properties: { intoId: { type: string, format: uuid } } }
+      responses:
+        '200': { description: '{ item, listingsMoved }' }
+        '422': { description: location.unknown_community or location.mismatch }
+        '403': { $ref: '#/components/responses/Problem' }
+  # ---------- Field agents ----------
+  /listings/{id}/submit-for-owner:
+    post:
+      operationId: submitForOwner
+      summary: "Field agent (or admin): hand an own draft to its owner and submit it for review, with the owner's consent. Same checks as submit; the owner's cap counts. The owner gets a 7-day link by SMS, push or email. Field agents only in their assigned communities."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [ownerPhone, ownerName, method, consent], additionalProperties: false, properties: { ownerPhone: { type: string }, ownerName: { type: string, minLength: 2, maxLength: 60 }, method: { type: string, enum: [in_person, phone_call, written] }, note: { type: string, maxLength: 500 }, consent: { type: boolean, enum: [true] } } }
+      responses:
+        '200': { description: '{ id, status, owner: { name, phone, newAccount }, confirmation: waiting }' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'agent.community_not_assigned, owner.self, owner.blocked, photos.min, listing.lister_cap, validation_failed' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /agent/overview:
+    get:
+      operationId: getAgentOverview
+      summary: "The agent's communities, listings made for owners with the owner's answer, live listings in their communities to visit, and recent visits."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /agent/listings/{id}/resend:
+    post:
+      operationId: resendOwnerLink
+      summary: "Send the owner a new confirmation link: once an hour, at most 5 times, not after an answer."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '{ id, sends }' }
+        '409': { description: already_answered or too_many }
+        '429': { description: rate_limited, with Retry-After }
+        '403': { $ref: '#/components/responses/Problem' }
+  /agent/visits:
+    post:
+      operationId: recordVisit
+      summary: "Record a site visit: phone position, accuracy, whether the photos match, note. Returns the distance from the pin. Listings in review or live, in the agent's communities, not their own."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [listingId, lat, lng, photosMatch], additionalProperties: false, properties: { listingId: { type: string, format: uuid }, lat: { type: number }, lng: { type: number }, accuracyM: { type: integer }, photosMatch: { type: boolean }, note: { type: string, maxLength: 500 } } }
+      responses:
+        '201': { description: '{ id, distanceM, withinCertified, visitedAt }' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /owner-confirm/{token}:
+    get:
+      operationId: getOwnerConfirm
+      summary: "No sign-in. The listing an agent made for this owner (no phone numbers), the agent's name, how consent was given, and any answer."
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      security: []
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { description: link_expired }
+    post:
+      operationId: answerOwnerConfirm
+      summary: "The owner confirms (their number is confirmed too) or says no (listing withdrawn). Final."
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [answer], additionalProperties: false, properties: { answer: { type: string, enum: [confirm, decline] } } }
+      responses:
+        '200': { description: '{ answer }' }
+        '409': { description: already_answered }
+        '410': { description: link_expired }
+  /admin/agents:
+    get:
+      operationId: listAgents
+      summary: "Field agents with assigned communities and figures (listed for owners, waiting, confirmed, declined, live, visits). super_admin, admin."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/agents/{id}/listings:
+    get:
+      operationId: getAgentListings
+      summary: "Listings one agent made for owners: owner, consent and the owner's answer."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/agents/{id}/communities/{communityId}:
+    put:
+      operationId: assignCommunity
+      summary: "Assign a community to a field agent (audited)."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: communityId, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Assigned }
+        '422': { description: agent.not_agent }
+        '403': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: unassignCommunity
+      summary: "Remove a community from an agent (audited)."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: communityId, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/users/{id}/roles/{role}:
+    put:
+      operationId: grantRole
+      summary: "Super admin only: give field_agent, moderator or admin (not to oneself; active, signed-in accounts only). Audited."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: role, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '{ id, roles, changed }' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: revokeRole
+      summary: "Super admin only: remove the role (removing field_agent also removes its communities). Audited."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: role, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '{ id, roles, changed }' }
+        '403': { $ref: '#/components/responses/Problem' }
+  # ---------- Admin console: reports and cases, users, appeals ----------
+  /admin/cases/reasons:
+    get:
+      operationId: getCaseReasons
+      summary: "Reason codes for each case action."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/cases:
+    get:
+      operationId: listCases
+      summary: "Open cases (high priority first, then due soonest) or recent resolved ones; each with listing, owner, report reasons, dueAt, overdue and who is working on it. super_admin, admin, moderator."
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [open, resolved], default: open } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/cases/{id}:
+    get:
+      operationId: getCase
+      summary: "One case: listing, owner, every report with its reporter, the listing status history and the steps taken."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/cases/{id}/claim:
+    post:
+      operationId: claimCase
+      summary: "Claim the case for 30 minutes (again by the same reviewer extends it)."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: '{ id, claimedUntil }' }
+        '409': { description: case_claimed or case_resolved }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/cases/{id}/release:
+    post:
+      operationId: releaseCase
+      summary: "Give back a claim."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Released }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/moderation/cases/{id}/actions:
+    post:
+      operationId: actOnCase
+      summary: "Act on a case with a reason code: dismiss (not upheld; held listing restored), warn (owner told to fix), hold (listing → suspended; case stays open), remove (listing → closed as removed; owner may appeal within 14 days). Writes ModerationAction, status history and audit in one transaction; reporters are notified of the outcome."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [action, reasonCode], additionalProperties: false, properties: { action: { type: string, enum: [dismiss, warn, hold, remove] }, reasonCode: { type: string }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200': { description: '{ id, action, listingStatus, caseStatus, outcome }' }
+        '409': { description: case_claimed, case_resolved, invalid_transition or conflict }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/users/reasons:
+    get:
+      operationId: getUserReasons
+      summary: "Reason codes for restricted, suspended and active (restore). super_admin, admin."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/users:
+    get:
+      operationId: searchUsers
+      summary: "Search by phone (any usual spelling, matched on the end of the number) or name; with no q, restricted and suspended accounts."
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 60 } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/users/{id}:
+    get:
+      operationId: getAdminUser
+      summary: "A person: status with reason and appeal deadline, roles, listings, reports on their listings, reports they made, appeals."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: setUserStatus
+      summary: "Restrict, suspend or restore with a reason (user:update). Suspending revokes sessions and holds live listings; restoring puts them back. Staff and own account refused (422)."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status, reasonCode], additionalProperties: false, properties: { status: { type: string, enum: [active, restricted, suspended] }, reasonCode: { type: string }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200': { description: '{ id, status, listingsMoved, appealUntil }' }
+        '409': { description: no_change }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/appeals:
+    get:
+      operationId: listAppeals
+      summary: "Appeals waiting (oldest first) or decided."
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [open, decided], default: open } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/appeals/{id}/decision:
+    post:
+      operationId: decideAppeal
+      summary: "upheld (decision stands) or overturned (account restored, or listing back to active), with a note the person sees."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [outcome, note], additionalProperties: false, properties: { outcome: { type: string, enum: [upheld, overturned] }, note: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: '{ id, status }' }
+        '409': { description: appeal_decided }
+        '403': { $ref: '#/components/responses/Problem' }
+  /me/appeals:
+    get:
+      operationId: getMyAppeals
+      summary: "The account decision and removed listings the signed-in person can appeal, and their appeals."
+      responses:
+        '200': { description: '{ account, listings[], appeals[] }' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /appeals:
+    post:
+      operationId: sendAppeal
+      summary: "Appeal within 14 days: signed in, or with the appealToken returned by POST /auth/otp/verify for a suspended account (account appeals only). One open appeal per account or listing."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [kind, message], additionalProperties: false, properties: { kind: { type: string, enum: [account, listing] }, listingId: { type: string, format: uuid }, message: { type: string, minLength: 10, maxLength: 1000 }, appealToken: { type: string } } }
+      responses:
+        '201': { description: '{ id, status, createdAt }' }
+        '401': { description: unauthenticated or appeal_token_expired }
+        '409': { description: appeal.open }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  # ---------- REQ-SEO-001 shareable listing page (outside /api/v1; the web host forwards /l/*) ----------
+  /l/{county}/{community}/{slugAndId}:
+    servers:
+      - url: /
+        description: The web origin, which forwards /l/* to the API
+    get:
+      operationId: shareableListingPage
+      summary: "HTML, not JSON. Served at /l/{county}/{community}/{slug}-{id} on the web origin: the web app's index.html with Open Graph tags (title, price, community, badge, first photo). No phone numbers. 301 to the current address when the words before the ID differ; 404 (noindex) when the listing is not live."
+      parameters:
+        - { in: path, name: county, required: true, schema: { type: string } }
+        - { in: path, name: community, required: true, schema: { type: string } }
+        - { in: path, name: slugAndId, required: true, description: 'Slug, a dash, then the listing UUID', schema: { type: string } }
+      responses:
+        '200': { description: The listing page, text/html }
+        '301': { description: Moved to the current address (Location header) }
+        '404': { description: Listing not available, text/html with noindex }
+  # ---------- REQ-DASH-001 lister dashboard ----------
+  /listings/{id}/views:
+    post:
+      operationId: recordView
+      summary: The listing page reports a view. Counted once per viewer per day; bots, the owner and listings that are not live are not counted. Sets an anonymous mk_vid cookie for guests.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Recorded or ignored }
+        '404': { $ref: '#/components/responses/Problem' }
+  /dashboard/overview:
+    get:
+      operationId: getDashboard
+      summary: The signed-in lister's dashboard - listing counts, last 30 days (views, reveals, callTaps, whatsappTaps, leads), saves, confirmations due, attention items, recent listings with their figures, and the tap note.
+      responses:
+        '200': { description: '{ counts, last30Days, saves, confirmationsDue, attention[], recent[], tapNote }' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/listings/{id}/stats:
+    get:
+      operationId: getListingStats
+      summary: One own listing by day (newest first) for 7 or 30 days, with totals, leads and saves.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: days, schema: { type: integer, enum: [7, 30], default: 7 } }
+      responses:
+        '200': { description: '{ listing, days, totals, series[], tapNote }' }
+        '404': { $ref: '#/components/responses/Problem' }
   /config:
     get:
       operationId: getConfig
-      summary: Site settings for the web app. pilotCounty is the launch county (Montserrado) or null when all counties are open.
+      summary: Site settings for the web app. pilotCounty is the launch county (Montserrado) or null when all counties are open. features lists only switched-on features (REQ-ADM-001); paths of switched-off features answer 404.
       responses:
-        '200': { description: '{ pilotCounty: { id, name } | null }' }
+        '200': { description: '{ pilotCounty: { id, name } | null, features: string[] }' }
   /feedback:
     post:
       operationId: sendFeedback
@@ -251,7 +1030,7 @@ paths:
                   isNew: { type: boolean }
                   csrfToken: { type: string }
         '400': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'account_suspended: no session; the problem body adds reason, note, appealUntil and appealToken (30 minutes, for POST /appeals) while the 14-day appeal window is open' }
         '423': { $ref: '#/components/responses/Problem' }
   /auth/refresh:
     post:
@@ -522,6 +1301,15 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteCommunity
+      summary: "Super admin: delete a community with no listings and no field agent (409 location.in_use otherwise). Audited."
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Deleted }
+        '409': { description: location.in_use }
+        '403': { $ref: '#/components/responses/Problem' }
   /listings:
     get:
       operationId: getListings
@@ -544,7 +1332,7 @@ paths:
           schema: { type: string, format: uuid }
         - in: query
           name: currency
-          description: Required when priceMin or priceMax is set; only listings in this currency match.
+          description: Required when priceMin or priceMax is set. With an admin USD/LRD rate, listings priced in the other currency also match after conversion and carry approxPrice ("≈"); without a rate only this currency matches.
           schema: { type: string, enum: [USD, LRD] }
         - in: query
           name: priceMin
@@ -586,26 +1374,41 @@ paths:
           name: sort
           schema: { type: string, enum: [relevant, newest, price_asc, confirmed], default: relevant }
         - in: query
-          name: page
-          schema: { type: integer, minimum: 1, default: 1 }
+          name: cursor
+          description: nextCursor from the previous page of the same search (opaque). A cursor from another search or sort returns 400 cursor.invalid.
+          schema: { type: string }
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      summary: >-
+        REQ-SRCH-001 search. Only active and needs_confirmation listings inside their freshness window.
+        Keyword (100 characters) uses MySQL FULLTEXT in natural-language mode on title and description,
+        plus partial words and community names or aliases in the words. "relevant" ranks by text (0-40),
+        freshness (0-25), verification (0-15), completeness (0-10) and a named place (0-25).
       responses:
         '200':
-          description: Public listings
+          description: One page of results
           content:
             application/json:
               schema:
                 type: object
-                required: [items, page, pageSize, total]
+                required: [data, nextCursor, hasMore, total]
                 properties:
-                  items:
+                  data:
                     type: array
-                    items: { type: object }
-                  page: { type: integer }
-                  pageSize: { type: integer }
-                  total: { type: integer }
+                    items:
+                      type: object
+                      description: Public listing; approxPrice { currency, amountMinor } is set when it was converted for the price filter.
+                  nextCursor: { type: string, nullable: true }
+                  hasMore: { type: boolean }
+                  total: { type: integer, description: Matches for the whole search }
+                  rate:
+                    type: object
+                    nullable: true
+                    description: The USD/LRD rate used for conversion, or null when none is set.
+                    properties: { pair: { type: string }, rate: { type: number }, effectiveAt: { type: string, format: date-time } }
+        '400':
+          $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
         '500':
@@ -671,7 +1474,8 @@ paths:
         phone number is never part of this response (REQ-CON-001); it comes only from
         POST /listings/{id}/contact-reveal. verification is present only for an approved,
         unexpired check (Verified 60 days, Certified 90 days) and lists what was checked, never
-        the evidence.
+        the evidence. sharePath is the stable address to share (REQ-SEO-001),
+        /l/{county}/{community}/{slug}-{id}.
       parameters:
         - in: path
           name: id
@@ -1164,7 +1968,7 @@ paths:
         REQ-MOD-001. Staff (super_admin, admin, moderator). Users, listings by status, badges, open reports, scam alerts, confirmations due, submissions today.
       security: [{ session: [] }, { devUser: [] }]
       responses:
-        '200': { description: '{ reviewAll, metrics }' }
+        '200': { description: '{ reviewAll, metrics, rate: { rate, source, effectiveAt, stale, ageDays } } - REQ-CUR-001 stale when no rate is newer than 7 days' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
@@ -1218,7 +2022,7 @@ paths:
     post:
       operationId: approveListing
       description: >
-        pending or queued → active (publishedAt, lastConfirmedAt, confirmDueAt, expiresAt set; a badge suspended by a material edit returns if its check is still valid); suspended → active (cleared). Status history and audit row (actor, before, after, reason, note) in one transaction; open report cases resolved. Exactly one of two concurrent decisions wins (409).
+        pending or queued → active (publishedAt, lastConfirmedAt, confirmDueAt, expiresAt set; a badge suspended by a material edit returns if its check is still valid); suspended → active (cleared). Status history and audit row (actor, before, after, reason, note) in one transaction; open report cases resolved (reporters told the outcome). Exactly one of two concurrent decisions wins (409). A listing a field agent made for an owner is refused with 409 owner.unconfirmed until the owner confirms.
       security: [{ session: [] }, { devUser: [] }]
       parameters:
         - in: path

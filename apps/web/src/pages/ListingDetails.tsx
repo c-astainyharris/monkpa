@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, getListing, recordTap, reportListing, requestAvailability, revealContact, type Contact, type Listing, type ReportReason } from '../api';
+import { ApiError, getLatestRate, getListing, recordTap, recordView, reportListing, requestAvailability, revealContact, type Contact, type Listing, type ReportReason } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
 import { ListingPhoto } from '../ui/ListingCard';
 import { BackHeader, Container, Page, SafetyAlert, Sheet, SiteFooter, StatusCard } from '../ui/Shell';
-import { badgeOf, confirmedLabel, money, periodWords, placeLine, shortDate } from '../ui/format';
+import { badgeOf, confirmedLabel, money, periodWords, placeLine, priceLabel, shortDate } from '../ui/format';
 import { detailRows, typeCopy, useCategories } from '../ui/listingTypes';
 import { useLowData, useSaved, useToast } from '../ui/state';
 import { usePhoneSignIn } from '../ui/usePhoneSignIn';
@@ -38,14 +38,23 @@ const prettyPhone = (e164: string) => {
 type Action = 'call' | 'whatsapp';
 
 /** Listing details (listing_details mockup): two columns on desktop, contact reveal, favourites and reports. */
+/** The listing ID from /listing/{id} or from the end of /l/{county}/{community}/{slug}-{id}. */
+const listingIdFrom = (params: { id?: string; slug?: string }) =>
+  params.id ?? params.slug?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)?.[0]?.toLowerCase() ?? '';
+
 export function ListingDetails() {
-  const { id = '' } = useParams();
+  const id = listingIdFrom(useParams());
   const { user } = useAuth();
   const toast = useToast();
   const saved = useSaved();
   const { on: lowData } = useLowData();
 
   const [item, setItem] = useState<Listing | null>(null);
+  // REQ-CUR-001: the price in the other currency at MonKpa's reference rate, marked "≈".
+  const [rate, setRate] = useState<{ rate: number; effectiveAt: string } | null>(null);
+  useEffect(() => {
+    getLatestRate().then(setRate).catch(() => setRate(null));
+  }, []);
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [photo, setPhoto] = useState(0);
   const [contact, setContact] = useState<Contact | null>(null);
@@ -67,10 +76,14 @@ export function ListingDetails() {
         if (!live) return;
         setItem(result.item);
         setStatus(result.item ? 'ready' : 'missing');
+        if (result.item) document.title = `${result.item.title} | MonKpa`;
+        // REQ-DASH-001: count the view for the lister (once a day per viewer, server side).
+        if (result.item) recordView(result.item.id).catch(() => undefined);
       })
       .catch((error) => live && setStatus(error instanceof ApiError && error.status === 404 ? 'missing' : 'error'));
     return () => {
       live = false;
+      document.title = 'MonKpa — Find your room';
     };
   }, [id]);
 
@@ -163,10 +176,11 @@ export function ListingDetails() {
   }
 
   const share = async () => {
-    const url = `${window.location.origin}/listing/${item.id}`;
+    // REQ-SEO-001: share the stable address, whose WhatsApp preview shows photo, price, place and badge.
+    const url = `${window.location.origin}${item.sharePath ?? `/listing/${item.id}`}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: item.title, url });
+        await navigator.share({ title: item.title, text: `${item.title} · ${priceLabel(item.priceAmountMinor, item.currency, item.pricePeriod)} on MonKpa`, url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -338,6 +352,8 @@ export function ListingDetails() {
                   <div className="lg:hidden flex items-baseline gap-gutter-sm pt-gutter-xs">
                     <span className="font-headline text-display-lg-mobile text-light-primary tabular-nums">{money(item.priceAmountMinor, item.currency)}</span>
                     <span className="font-body text-body-md text-light-on-surface-variant">{periodWords(item.pricePeriod)}</span>
+                  {rate && <ApproxPrice amountMinor={item.priceAmountMinor} currency={item.currency} rate={rate} />}
+                    {rate && <ApproxPrice amountMinor={item.priceAmountMinor} currency={item.currency} rate={rate} />}
                   </div>
                   <span className={`lg:hidden font-body text-body-sm ${fresh ? 'text-light-secondary' : 'text-warning'}`}>{confirmedLabel(item.lastConfirmedAt, 'Last confirmed')}</span>
                   {item.pinApproximate && <p className="font-body text-body-sm text-light-on-surface-variant">The map pin is within about 200 m of the place, not the exact door.</p>}
@@ -388,7 +404,9 @@ export function ListingDetails() {
                     <div className="flex items-center justify-between gap-gutter-sm">
                       <span className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm ${badge.className} font-label text-label-md`}>
                         <Icon name={badge.icon} className="text-[16px]" />
-                        <span>{item.verification.level === 'certified' ? 'MonKpa Certified' : 'Verified listing'}</span>
+                        <span>
+                          {item.verification.level === 'certified' ? 'MonKpa Certified (site visit)' : 'Verified by MonKpa (call)'}, {shortDate(item.verification.decidedAt)}
+                        </span>
                       </span>
                       <span className="font-body text-body-sm text-light-on-surface-variant">Expires {shortDate(item.verification.expiresAt)}</span>
                     </div>
@@ -648,5 +666,18 @@ function StaleNotice({ hidden, isOwner, asking, onAsk }: { hidden: boolean; isOw
         </button>
       )}
     </section>
+  );
+}
+
+/** "≈ L$4,750" beside a US$25 price (or the other way round), with the rate's date on hover. */
+function ApproxPrice({ amountMinor, currency, rate }: { amountMinor: string | number | undefined; currency: string | undefined; rate: { rate: number; effectiveAt: string } }) {
+  const minor = Number(amountMinor ?? 0);
+  if (!minor || (currency !== 'USD' && currency !== 'LRD')) return null;
+  const converted = currency === 'LRD' ? minor / rate.rate : minor * rate.rate;
+  const other = currency === 'LRD' ? 'USD' : 'LRD';
+  return (
+    <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums" title={`MonKpa reference rate US$1 = L$${rate.rate} (${shortDate(rate.effectiveAt)}). The owner sets the real price.`}>
+      ≈ {money(Math.round(converted / 100) * 100, other)}
+    </span>
   );
 }

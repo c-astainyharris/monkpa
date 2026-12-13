@@ -25,6 +25,10 @@ const MyListingsPage = lazy(() =>
 );
 const FeedbackPage = lazy(() => import('./pages/Feedback').then((module) => ({ default: module.FeedbackPage })));
 const ConfirmPage = lazy(() => import('./pages/Confirm').then((module) => ({ default: module.ConfirmPage })));
+const OwnerConfirmPage = lazy(() => import('./pages/OwnerConfirm').then((module) => ({ default: module.OwnerConfirmPage })));
+const VerificationRequestPage = lazy(() => import('./pages/Verification').then((module) => ({ default: module.VerificationRequestPage })));
+const DashboardPage = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.DashboardPage })));
+const ListingAnalyticsPage = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.ListingAnalyticsPage })));
 const AdminPage = lazy(() => import('./pages/Admin').then((module) => ({ default: module.AdminPage })));
 
 /** New screens open at the top, as separate pages do in the mockups. */
@@ -67,6 +71,9 @@ export default function App() {
               <Route path="/search" element={<SearchPage />} />
               <Route path="/location" element={<SelectLocation />} />
               <Route path="/listing/:id" element={<ListingDetails />} />
+              {/* REQ-SEO-001: the shareable address; the server adds the WhatsApp preview tags. */}
+              <Route path="/l/:county/:community/:slug" element={<ListingDetails />} />
+              <Route path="/l/:slug" element={<ListingDetails />} />
               <Route path="/sign-in" element={<SignIn />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/saved" element={<SavedPage />} />
@@ -76,8 +83,13 @@ export default function App() {
               <Route path="/create-listing" element={<CreateListing />} />
               <Route path="/my-listings" element={<MyListingsPage />} />
               <Route path="/my-listings/:id/edit" element={<CreateListing key="edit" />} />
+              <Route path="/my-listings/:id/verify" element={<VerificationRequestPage />} />
+              <Route path="/my-listings/:id/analytics" element={<ListingAnalyticsPage />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/admin" element={<AdminPage />} />
             <Route path="/confirm/:token" element={<ConfirmPage />} />
+            {/* Field agents: the owner confirms a listing made for them (SMS link). */}
+            <Route path="/owner-confirm/:token" element={<OwnerConfirmPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

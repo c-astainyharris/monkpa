@@ -52,6 +52,20 @@ import SymLinkOff from '@material-symbols/svg-400/outlined/link_off.svg?raw';
 import SymTaskAlt from '@material-symbols/svg-400/outlined/task_alt.svg?raw';
 import SymVisibilityOff from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import SymHelp from '@material-symbols/svg-400/outlined/help.svg?raw';
+// REQ-VER-001 request and review screens.
+import SymDescription from '@material-symbols/svg-400/outlined/description.svg?raw';
+import SymUploadFile from '@material-symbols/svg-400/outlined/upload_file.svg?raw';
+import SymEvent from '@material-symbols/svg-400/outlined/event.svg?raw';
+import SymGavel from '@material-symbols/svg-400/outlined/gavel.svg?raw';
+import SymGroup from '@material-symbols/svg-400/outlined/group.svg?raw';
+import SymPauseCircle from '@material-symbols/svg-400/outlined/pause_circle.svg?raw';
+import SymMyLocation from '@material-symbols/svg-400/outlined/my_location.svg?raw';
+import SymOpenInNew from '@material-symbols/svg-400/outlined/open_in_new.svg?raw';
+import SymNotifications from '@material-symbols/svg-400/outlined/notifications.svg?raw';
+import SymMail from '@material-symbols/svg-400/outlined/mail.svg?raw';
+import SymBarChart from '@material-symbols/svg-400/outlined/bar_chart.svg?raw';
+import SymAttachFile from '@material-symbols/svg-400/outlined/attach_file.svg?raw';
+import SymBlock from '@material-symbols/svg-400/outlined/block.svg?raw';
 import SymLightbulb from '@material-symbols/svg-400/outlined/lightbulb.svg?raw';
 import SymHomeFill from '@material-symbols/svg-400/outlined/home-fill.svg?raw';
 import SymSearchFill from '@material-symbols/svg-400/outlined/search-fill.svg?raw';
@@ -67,6 +81,19 @@ import SymLocationOnFill from '@material-symbols/svg-400/outlined/location_on-fi
  */
 const ICONS = {
   'lightbulb': SymLightbulb,
+  'description': SymDescription,
+  'upload_file': SymUploadFile,
+  'event': SymEvent,
+  'gavel': SymGavel,
+  'group': SymGroup,
+  'pause_circle': SymPauseCircle,
+  'my_location': SymMyLocation,
+  'open_in_new': SymOpenInNew,
+  'notifications': SymNotifications,
+  'mail': SymMail,
+  'bar_chart': SymBarChart,
+  'attach_file': SymAttachFile,
+  'block': SymBlock,
   'schedule': SymSchedule,
   'link_off': SymLinkOff,
   'task_alt': SymTaskAlt,
