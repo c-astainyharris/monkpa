@@ -359,6 +359,11 @@ export function CreateListing() {
         }
       }
     } catch (e) {
+      // Pay-to-post (after the free period): pay for the period, then the listing is sent.
+      if (e instanceof ApiError && e.code === 'payment.required' && listing) {
+        navigate(`/my-listings/${listing.id}/pay?then=submit`);
+        return;
+      }
       setError(problemText(e));
     } finally {
       setBusy(false);

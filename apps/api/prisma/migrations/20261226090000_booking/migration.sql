@@ -1,0 +1,27 @@
+-- Hotel and guest-house booking requests, with deposits paid through Payment.
+CREATE TABLE `Booking` (
+  `id` CHAR(36) NOT NULL,
+  `listingId` CHAR(36) NOT NULL,
+  `ownerId` CHAR(36) NOT NULL,
+  `guestId` CHAR(36) NOT NULL,
+  `checkIn` DATE NOT NULL,
+  `checkOut` DATE NOT NULL,
+  `guests` INTEGER NOT NULL,
+  `note` VARCHAR(500) NULL,
+  `status` VARCHAR(12) NOT NULL DEFAULT 'requested',
+  `depositMinor` BIGINT NOT NULL DEFAULT 0,
+  `currency` ENUM('USD', 'LRD') NOT NULL,
+  `paymentId` CHAR(36) NULL,
+  `ownerNote` VARCHAR(500) NULL,
+  `cancelledBy` VARCHAR(10) NULL,
+  `cancelReason` VARCHAR(500) NULL,
+  `decidedAt` DATETIME(3) NULL,
+  `dueAt` DATETIME(3) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  INDEX `Booking_guestId_createdAt_idx`(`guestId`, `createdAt`),
+  INDEX `Booking_ownerId_status_idx`(`ownerId`, `status`),
+  INDEX `Booking_listingId_checkIn_idx`(`listingId`, `checkIn`),
+  INDEX `Booking_status_dueAt_idx`(`status`, `dueAt`),
+  PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

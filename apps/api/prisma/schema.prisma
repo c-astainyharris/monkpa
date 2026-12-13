@@ -55,6 +55,8 @@ enum ContactKind {
   reveal
   call_tap
   whatsapp_tap
+  // In-app chat: the seeker's first message on a listing (feature.messaging)
+  message
 }
 enum ReportReason {
   scam
@@ -645,4 +647,277 @@ model SiteVisit {
  visitedAt DateTime @default(now())
  @@index([listingId, visitedAt])
  @@index([agentId, visitedAt])
+}
+// In-app chat (feature.messaging, off at launch). Spec: "every chat is tied to one listing and
+// kept 24 months for disputes"; moderators review reported messages within 12 hours. Neither
+// side's phone number is shown.
+model Conversation {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ seekerId String @db.Char(36)
+ listerId String @db.Char(36)
+ lastMessageAt DateTime @default(now())
+ seekerReadAt DateTime?
+ listerReadAt DateTime?
+ // The user who blocked the other side; NULL while both can write.
+ blockedBy String? @db.Char(36)
+ createdAt DateTime @default(now())
+ messages Message[]
+ @@unique([listingId, seekerId])
+ @@index([seekerId, lastMessageAt])
+ @@index([listerId, lastMessageAt])
+}
+model Message {
+ id String @id @default(uuid()) @db.Char(36)
+ conversationId String @db.Char(36)
+ senderId String @db.Char(36)
+ body String @db.VarChar(2000)
+ // Scam wording (for example asking for money before a viewing): the reader sees a warning.
+ flagged Boolean @default(false)
+ // Removed by a moderator after a report: shown as "Removed by MonKpa".
+ hiddenAt DateTime?
+ createdAt DateTime @default(now())
+ conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+ reports MessageReport[]
+ @@index([conversationId, createdAt])
+ @@index([createdAt])
+}
+model MessageReport {
+ id String @id @default(uuid()) @db.Char(36)
+ messageId String @db.Char(36)
+ // NULL for MonKpa's own scam-wording check
+ reporterId String? @db.Char(36)
+ reason String @db.VarChar(30)
+ note String? @db.VarChar(500)
+ // open, removed or dismissed
+ status String @default("open") @db.VarChar(12)
+ decidedBy String? @db.Char(36)
+ decidedAt DateTime?
+ reasonCode String? @db.VarChar(60)
+ createdAt DateTime @default(now())
+ message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+ @@unique([messageId, reporterId])
+ @@index([status, createdAt])
+}
+// Reviews and ratings (feature.reviews, off at launch). Spec: "Ratings after contact; turn on when
+// contact history exists to prove a real interaction." One review per person per listing, only
+// after a recorded contact; published at once; the owner may reply; reported reviews go to
+// moderators, who keep or hide them.
+model Review {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ ownerId String @db.Char(36)
+ authorId String @db.Char(36)
+ rating Int @db.TinyInt
+ body String? @db.VarChar(1000)
+ // published or hidden (by a moderator)
+ status String @default("published") @db.VarChar(12)
+ ownerReply String? @db.VarChar(1000)
+ ownerRepliedAt DateTime?
+ reportedAt DateTime?
+ reportedBy String? @db.Char(36)
+ reportReason String? @db.VarChar(30)
+ reportNote String? @db.VarChar(500)
+ decidedBy String? @db.Char(36)
+ decidedAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([listingId, authorId])
+ @@index([ownerId, status])
+ @@index([listingId, status, createdAt])
+ @@index([reportedAt])
+}
+// Payments (feature.payments, feature.paid_listings; off at launch). Spec: "Payment is by Orange
+// Money or MTN MoMo through a pass-through provider, so MonKpa never holds a renter's money."
+// One row per payment request; the provider's answer moves it. Money movements are also written
+// to LedgerEntry, which can only be added to (database triggers refuse changes and deletes).
+model Payment {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String @db.Char(36)
+ // listing_fee (pay-to-post), booking_deposit or promotion
+ purpose String @db.VarChar(20)
+ // The listing, booking or promotion paid for
+ refId String @db.Char(36)
+ amountMinor BigInt
+ currency Currency
+ // test, orange_money or mtn_momo
+ provider String @db.VarChar(20)
+ providerRef String? @unique @db.VarChar(100)
+ // The mobile-money number charged
+ phoneE164 String @db.VarChar(20)
+ // Who receives the money: monkpa (fees) or owner (deposits pass straight to the host)
+ payee String @default("monkpa") @db.VarChar(10)
+ payeePhone String? @db.VarChar(20)
+ // pending, succeeded, failed, cancelled, refunded
+ status String @default("pending") @db.VarChar(12)
+ failureReason String? @db.VarChar(200)
+ completedAt DateTime?
+ lastCheckedAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ ledger LedgerEntry[]
+ @@index([userId, createdAt])
+ @@index([status, createdAt])
+ @@index([purpose, refId])
+}
+model LedgerEntry {
+ id BigInt @id @default(autoincrement())
+ paymentId String @db.Char(36)
+ // charge (money received for the payee) or refund (money returned)
+ kind String @db.VarChar(10)
+ // Positive for a charge, negative for a refund
+ amountMinor BigInt
+ currency Currency
+ payee String @db.VarChar(10)
+ note String? @db.VarChar(300)
+ actorId String? @db.Char(36)
+ createdAt DateTime @default(now())
+ payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+ @@index([paymentId])
+ @@index([createdAt])
+}
+// Pay-to-post: a paid listing period (30 days; 60 for sales). Spec: "Pay-to-post per listing".
+model ListingPaidPeriod {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ paymentId String @unique @db.Char(36)
+ startsAt DateTime
+ endsAt DateTime
+ createdAt DateTime @default(now())
+ @@index([listingId, endsAt])
+}
+// Hotel and guest-house booking (feature.booking; off at launch). A guest asks for dates; the
+// owner accepts or declines; with feature.payments on, an accepted booking is confirmed when the
+// guest pays the deposit, which the provider pays straight to the owner's number.
+model Booking {
+ id String @id @default(uuid()) @db.Char(36)
+ listingId String @db.Char(36)
+ ownerId String @db.Char(36)
+ guestId String @db.Char(36)
+ checkIn DateTime @db.Date
+ checkOut DateTime @db.Date
+ guests Int
+ note String? @db.VarChar(500)
+ // requested, accepted (waiting for the deposit), confirmed, declined, cancelled, expired
+ status String @default("requested") @db.VarChar(12)
+ depositMinor BigInt @default(0)
+ currency Currency
+ paymentId String? @db.Char(36)
+ ownerNote String? @db.VarChar(500)
+ cancelledBy String? @db.VarChar(10)
+ cancelReason String? @db.VarChar(500)
+ decidedAt DateTime?
+ // Deadline for the next step: the owner's answer, or the guest's deposit
+ dueAt DateTime
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([guestId, createdAt])
+ @@index([ownerId, status])
+ @@index([listingId, checkIn])
+ @@index([status, dueAt])
+}
+// Promotions (feature.promotions; off at launch): featured slots and banners in one community.
+// Always labelled ("Featured", "Sponsored") and shown apart from the ranked results, so they never
+// change the rank or the badge. Only in communities with enough confirmed listings.
+model Promotion {
+ id String @id @default(uuid()) @db.Char(36)
+ // featured (a listing in the featured strip) or banner (a short sponsored line linking to a listing)
+ kind String @db.VarChar(10)
+ ownerId String @db.Char(36)
+ listingId String @db.Char(36)
+ communityId String @db.Char(36)
+ // Banner text (reviewed by a moderator before it shows)
+ text String? @db.VarChar(120)
+ days Int
+ amountMinor BigInt
+ currency Currency
+ // pending_payment, pending_review, active, rejected, ended, cancelled
+ status String @default("pending_payment") @db.VarChar(16)
+ paymentId String? @db.Char(36)
+ startsAt DateTime?
+ endsAt DateTime?
+ reviewedBy String? @db.Char(36)
+ rejectReason String? @db.VarChar(300)
+ impressions Int @default(0)
+ clicks Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([communityId, kind, status, endsAt])
+ @@index([ownerId, createdAt])
+ @@index([status, createdAt])
+}
+// Agent portal (feature.agent_portal; off at launch): property agents apply; once approved they may
+// hold more live listings and get a lead dashboard. Not MonKpa's own field agents.
+model PropertyAgent {
+ userId String @id @db.Char(36)
+ businessName String @db.VarChar(120)
+ licenceNo String? @db.VarChar(60)
+ officeAddress String @db.VarChar(200)
+ // pending, approved, rejected, revoked
+ status String @default("pending") @db.VarChar(10)
+ note String? @db.VarChar(300)
+ decidedBy String? @db.Char(36)
+ decidedAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([status, createdAt])
+}
+// Dispute resolution centre (feature.disputes; off at launch; spec gate: payments or booking are
+// live). A guest, payer, owner or payee opens a case about a booking or a payment; the other side
+// answers; a staff member decides, refunding through the payment provider when that is the
+// outcome. Every step is kept.
+model Dispute {
+ id String @id @default(uuid()) @db.Char(36)
+ openedBy String @db.Char(36)
+ otherParty String @db.Char(36)
+ bookingId String? @db.Char(36)
+ paymentId String? @db.Char(36)
+ // no_show, not_as_listed, refund_not_received, cancelled_unfairly, overcharged, other
+ reason String @db.VarChar(30)
+ description String @db.VarChar(2000)
+ // refund, partial_refund, other
+ wants String @db.VarChar(20)
+ // awaiting_response, under_review, resolved, withdrawn
+ status String @default("awaiting_response") @db.VarChar(20)
+ respondBy DateTime
+ decideBy DateTime?
+ // refund, no_refund, settled_outside
+ outcome String? @db.VarChar(20)
+ outcomeNote String? @db.VarChar(1000)
+ decidedBy String? @db.Char(36)
+ decidedAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ messages DisputeMessage[]
+ @@index([openedBy, createdAt])
+ @@index([otherParty, createdAt])
+ @@index([status, respondBy])
+ @@index([bookingId])
+ @@index([paymentId])
+}
+model DisputeMessage {
+ id BigInt @id @default(autoincrement())
+ disputeId String @db.Char(36)
+ authorId String @db.Char(36)
+ // opener, other, staff
+ side String @db.VarChar(10)
+ body String @db.VarChar(2000)
+ createdAt DateTime @default(now())
+ dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+ @@index([disputeId, createdAt])
+}
+// Bulk upload (feature.bulk_upload; off at launch) for NGOs, government and school proprietors
+// given the bulk_uploader role. One row per CSV import; listings are made as drafts.
+model BulkBatch {
+ id String @id @default(uuid()) @db.Char(36)
+ userId String @db.Char(36)
+ categoryKey String @db.VarChar(50)
+ fileName String? @db.VarChar(200)
+ rows Int
+ created Int
+ failed Int
+ // [{ row, listingId? , errors? }]
+ report Json
+ createdAt DateTime @default(now())
+ @@index([userId, createdAt])
 }

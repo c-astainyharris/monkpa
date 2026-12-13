@@ -1,5 +1,8 @@
 import { aiMarkMessage, findAiMarks } from '../media/aiMarks.js';
 import { randomUUID } from 'node:crypto';
+import { listingFeeDue } from '../payments/service.js';
+import { isApprovedAgent } from '../portal/routes.js';
+import { money } from '../payments/rules.js';
 import { refuseRestricted } from '../cases/users.js';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -60,7 +63,7 @@ const listingBody = {
   details: detailsSchema.optional(),
 };
 
-const createSchema = z.object(listingBody).strict();
+export const createSchema = z.object(listingBody).strict();
 // Everything optional on edit; null clears an optional place level.
 const patchSchema = z
   .object({
@@ -158,7 +161,8 @@ export async function submitForReview(
     });
   }
 
-  const [photoMin, photoMax, listerCap, dailyCap] = await Promise.all([
+  // eslint-disable-next-line prefer-const
+  let [photoMin, photoMax, listerCap, dailyCap] = await Promise.all([
     getNumberSetting(prisma, 'listing.photos.min'),
     getNumberSetting(prisma, 'listing.photos.max'),
     getNumberSetting(prisma, 'listing.per_lister_cap'),
@@ -186,6 +190,8 @@ export async function submitForReview(
 
   // The cap is the owner's: for a listing made for an owner, the owner's other listings count.
   const ownerId = handover?.ownerId ?? userId;
+  // Agent portal: an approved property agent may hold more live listings.
+  if (await isApprovedAgent(prisma, ownerId)) listerCap = Math.max(listerCap, await getNumberSetting(prisma, 'agent.listing_cap'));
   const otherLive = await prisma.listing.count({
     where: { ownerId, deletedAt: null, id: { not: listing.id }, status: { in: LIVE_OR_WAITING } },
   });
@@ -193,6 +199,17 @@ export async function submitForReview(
     return void sendProblem(res, 422, 'listing.lister_cap', handover ? `This owner already has ${listerCap} listings live or in review.` : `You can have ${listerCap} listings live or in review at a time.`, {
       errors: [{ field: 'status', code: 'listing.lister_cap', message: 'Close or mark one listing as rented first.' }],
     });
+  }
+
+  // Pay-to-post (feature.paid_listings, after the free period): a listing pays for its period
+  // before it goes to review. A listing a field agent hands over is not charged at hand-over.
+  if (!handover) {
+    const fee = await listingFeeDue(prisma, listing);
+    if (fee) {
+      return void sendProblem(res, 402, 'payment.required', `Pay ${money(fee.amountMinor, fee.currency)} for ${fee.days} days to post this listing.`, {
+        data: { purpose: 'listing_fee', amountMinor: String(fee.amountMinor), currency: fee.currency, days: fee.days },
+      });
+    }
   }
 
   // Risk flags for the review queue; none of them blocks the submission.
@@ -243,6 +260,60 @@ export async function submitForReview(
   if (!moved) return void sendProblem(res, 409, 'invalid_transition', 'This listing changed while you were submitting. Reload and try again.');
   return toStatus;
 
+}
+
+/**
+ * Create a draft listing (REQ-LST-001). Used by the create route and by bulk upload.
+ * Contact details are stripped from the title and description.
+ */
+export async function createDraftListing(prisma: PrismaClient, userId: string, body: z.infer<typeof createSchema>, requestId: string) {
+  const category = await prisma.category.findFirst({ where: { key: body.categoryKey } });
+  if (!category || !category.enabled) {
+    return { ok: false as const, status: 422, code: 'category.disabled', detail: 'This category is not open for listings.', errors: [{ field: 'categoryKey', code: 'category.disabled', message: 'Choose an enabled category.' }] };
+  }
+  const split = splitDetails(parseFields(category.fields), body.details ?? {});
+  if (split.errors.length) return { ok: false as const, status: 422, code: 'validation_failed', detail: split.errors[0].message, errors: split.errors };
+  const periodProblem = checkPeriod(category.groupKey, split.columns.dealType, body.pricePeriod);
+  if (periodProblem) return { ok: false as const, status: 422, code: 'price.period', detail: periodProblem.message, errors: [periodProblem] };
+
+  const place = await resolveListingLocation(prisma, {
+    countyId: body.countyId.toLowerCase(),
+    districtId: body.districtId?.toLowerCase(),
+    communityId: body.communityId?.toLowerCase(),
+    lat: body.lat,
+    lng: body.lng,
+  });
+  if (!place.ok) return { ok: false as const, status: place.problem.status, code: place.problem.code, detail: place.problem.detail, errors: place.problem.errors };
+
+  const title = stripContactDetails(body.title);
+  const description = stripContactDetails(body.description);
+  const removed = title !== body.title.trim() || description !== body.description.trim();
+
+  const listing = await prisma.$transaction(async (tx) => {
+    const created = await tx.listing.create({
+      data: {
+        ownerId: userId,
+        categoryId: category.id,
+        countyId: place.value.countyId,
+        districtId: place.value.districtId,
+        communityId: place.value.communityId,
+        lat: place.value.lat,
+        lng: place.value.lng,
+        title,
+        description,
+        priceAmountMinor: BigInt(body.priceAmountMinor),
+        currency: body.currency,
+        pricePeriod: body.pricePeriod,
+        ...(split.columns as Partial<Prisma.ListingUncheckedCreateInput>),
+        attributes: Object.keys(split.attributes).length ? (split.attributes as Prisma.InputJsonObject) : undefined,
+        status: ListingStatus.draft,
+      },
+    });
+    await recordStatus(tx, { listingId: created.id, fromStatus: null, toStatus: ListingStatus.draft, actorId: userId, reasonCode: 'created', requestId });
+    return created;
+  });
+
+  return { ok: true as const, listing, removed };
 }
 
 /** REQ-LST-001 owner routes and REQ-MED-001 media routes. All need a signed-in user. */
@@ -309,54 +380,9 @@ export function listingRoutes(prisma: PrismaClient) {
       const { userId } = actorOf(res.locals);
       const body = createSchema.parse(req.body);
 
-      const category = await prisma.category.findFirst({ where: { key: body.categoryKey } });
-      if (!category || !category.enabled) {
-        return sendProblem(res, 422, 'category.disabled', 'This category is not open for listings.', {
-          errors: [{ field: 'categoryKey', code: 'category.disabled', message: 'Choose an enabled category.' }],
-        });
-      }
-      const split = splitDetails(parseFields(category.fields), body.details ?? {});
-      if (split.errors.length) return sendProblem(res, 422, 'validation_failed', split.errors[0].message, { errors: split.errors });
-      const periodProblem = checkPeriod(category.groupKey, split.columns.dealType, body.pricePeriod);
-      if (periodProblem) return sendProblem(res, 422, 'price.period', periodProblem.message, { errors: [periodProblem] });
-
-      const place = await resolveListingLocation(prisma, {
-        countyId: body.countyId.toLowerCase(),
-        districtId: body.districtId?.toLowerCase(),
-        communityId: body.communityId?.toLowerCase(),
-        lat: body.lat,
-        lng: body.lng,
-      });
-      if (!place.ok) return sendProblem(res, place.problem.status, place.problem.code, place.problem.detail, { errors: place.problem.errors });
-
-      const title = stripContactDetails(body.title);
-      const description = stripContactDetails(body.description);
-      const removed = title !== body.title.trim() || description !== body.description.trim();
-      const requestId = requestIdOf(res);
-
-      const listing = await prisma.$transaction(async (tx) => {
-        const created = await tx.listing.create({
-          data: {
-            ownerId: userId,
-            categoryId: category.id,
-            countyId: place.value.countyId,
-            districtId: place.value.districtId,
-            communityId: place.value.communityId,
-            lat: place.value.lat,
-            lng: place.value.lng,
-            title,
-            description,
-            priceAmountMinor: BigInt(body.priceAmountMinor),
-            currency: body.currency,
-            pricePeriod: body.pricePeriod,
-            ...(split.columns as Partial<Prisma.ListingUncheckedCreateInput>),
-            attributes: Object.keys(split.attributes).length ? (split.attributes as Prisma.InputJsonObject) : undefined,
-            status: ListingStatus.draft,
-          },
-        });
-        await recordStatus(tx, { listingId: created.id, fromStatus: null, toStatus: ListingStatus.draft, actorId: userId, reasonCode: 'created', requestId });
-        return created;
-      });
+      const made = await createDraftListing(prisma, userId, body, requestIdOf(res));
+      if (!made.ok) return sendProblem(res, made.status, made.code, made.detail, { errors: made.errors });
+      const { listing, removed } = made;
 
       await sendOwned(res, listing.id, 201, removed ? ['Phone numbers and links were removed from your text. Seekers contact you through the Call and WhatsApp buttons.'] : []);
     }),

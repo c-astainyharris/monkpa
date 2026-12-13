@@ -25,6 +25,11 @@ import { SettingsAuditSection } from './AdminSettings';
 import { ReportsSection, UsersSection } from './AdminReports';
 import { AgentsSection, FieldWorkSection, confirmationChip } from './AdminField';
 import { CategoriesSection, LocationsSection } from './AdminLocations';
+import { PaymentsAdminSection } from './Payments';
+import { PromotionsReviewSection } from './Promotions';
+import { DisputesAdminSection } from './Disputes';
+import { AgentApplicationsSection } from './AgentPortal';
+import { ChatReportsSection, ReviewReportsSection } from './AdminChat';
 
 const STAFF = ['super_admin', 'admin', 'moderator', 'field_agent'];
 type QueueName = 'pending' | 'queued' | 'suspended';
@@ -226,16 +231,28 @@ export function AdminPage() {
               <AddedCommunitiesSection />
             </>
           ) : view === 'reports' ? (
-            <ReportsSection
-              onOpenUser={(id) => {
-                setOpenUserId(id);
-                setView('users');
-              }}
-            />
+            <>
+              <ReportsSection
+                onOpenUser={(id) => {
+                  setOpenUserId(id);
+                  setView('users');
+                }}
+              />
+              <ChatReportsSection />
+              <ReviewReportsSection />
+              <PromotionsReviewSection />
+              <DisputesAdminSection />
+            </>
           ) : view === 'users' ? (
-            <UsersSection openUserId={openUserId} onUserOpened={clearOpenUser} />
+            <>
+              <UsersSection openUserId={openUserId} onUserOpened={clearOpenUser} />
+              <AgentApplicationsSection />
+            </>
           ) : view === 'settings' ? (
-            <SettingsAuditSection />
+            <>
+              <PaymentsAdminSection />
+              <SettingsAuditSection />
+            </>
           ) : view === 'verify' ? (
             <VerificationSection />
           ) : (

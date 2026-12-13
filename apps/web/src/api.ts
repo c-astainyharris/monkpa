@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+export const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
 type ApiListing = {
   id: string;
@@ -45,6 +45,10 @@ type ApiListing = {
   media?: Array<{ secureUrl?: string | null; thumbUrl?: string | null; url?: string; kind?: string }>;
   /** In search: the price in the currency the reader filtered by, converted with the admin rate (shown "≈"). */
   approxPrice?: { currency: string; amountMinor: string } | null;
+  /** Pay-to-post: shown first in "Most relevant" and labelled. */
+  paidPlacement?: boolean;
+  /** Promotions: a featured slot, labelled; never changes the rank. */
+  featured?: boolean;
 };
 
 export type ListingQuery = {
@@ -312,7 +316,8 @@ export async function getCommunities(districtId: string) {
 
 /** Find communities by name or local spelling ("Redlight" finds Red Light). */
 /** Site settings: the launch pilot county (null when every county is open). */
-export const getConfig = () => request<{ pilotCounty: { id: string; name: string } | null }>('/config');
+/** Site settings: the pilot county and the names of switched-on features (switched-off ones are never named). */
+export const getConfig = () => request<{ pilotCounty: { id: string; name: string } | null; features: string[] }>('/config');
 
 /** Add a community missing from a district. Returns the existing one when the name is already there. */
 export const addCommunity = (districtId: string, name: string) =>
@@ -362,7 +367,7 @@ export const saveFavorite = (listingId: string) => request<{ saved: true }>(`/fa
 
 export const removeFavorite = (listingId: string) => request<void>(`/favorites/${encodeURIComponent(listingId)}`, { method: 'DELETE' });
 
-export type ContactHistoryItem = { listingId: string; kind: 'reveal' | 'call_tap' | 'whatsapp_tap'; at: string; listing: ListingSummary };
+export type ContactHistoryItem = { listingId: string; kind: 'reveal' | 'call_tap' | 'whatsapp_tap' | 'message'; at: string; listing: ListingSummary };
 
 export const getContactHistory = async () => (await request<{ items: ContactHistoryItem[] }>('/users/me/contacts')).items;
 
@@ -1078,7 +1083,7 @@ export const getAgents = () => request<{ items: AgentRow[] }>('/admin/agents');
 export const getAgentListings = (agentId: string) => request<{ items: AgentListing[] }>(`/admin/agents/${agentId}/listings`);
 export const assignCommunity = (agentId: string, communityId: string) => request<void>(`/admin/agents/${agentId}/communities/${communityId}`, { method: 'PUT', body: {} });
 export const unassignCommunity = (agentId: string, communityId: string) => request<void>(`/admin/agents/${agentId}/communities/${communityId}`, { method: 'DELETE' });
-export const setRole = (userId: string, role: 'field_agent' | 'moderator' | 'admin', grant: boolean) =>
+export const setRole = (userId: string, role: 'field_agent' | 'moderator' | 'admin' | 'bulk_uploader', grant: boolean) =>
   request<{ id: string; roles: string[]; changed: boolean }>(`/admin/users/${userId}/roles/${role}`, grant ? { method: 'PUT', body: {} } : { method: 'DELETE' });
 
 // ---------- Locations and categories (admin console) ----------
@@ -1115,3 +1120,265 @@ export const createCommunity = (body: { districtId: string; name: string; aliase
 export const updateCommunity = (id: string, body: PlaceEdit) => request<{ item: Place }>(`/admin/locations/communities/${id}`, { method: 'PATCH', body });
 export const mergeCommunity = (id: string, intoId: string) => request<{ item: Place; listingsMoved: number }>(`/admin/locations/communities/${id}/merge`, { method: 'POST', body: { intoId } });
 export const deleteCommunity = (id: string) => request<void>(`/admin/locations/communities/${id}`, { method: 'DELETE' });
+
+// ---------- In-app chat (feature.messaging) ----------
+
+export type ChatSummary = {
+  id: string;
+  side: 'seeker' | 'lister';
+  listing: { id: string; title: string; status: string; coverUrl: string | null } | null;
+  otherName: string;
+  last: { mine: boolean; text: string; createdAt: string } | null;
+  unread: number;
+  blocked: boolean;
+  blockedByMe: boolean;
+};
+export type ChatMessage = { id: string; mine: boolean; body: string | null; removed: boolean; warning: string | null; createdAt: string };
+export type ChatThread = {
+  item: {
+    id: string;
+    side: 'seeker' | 'lister';
+    otherName: string;
+    listing: { id: string; title: string; status: string; priceAmountMinor: string; currency: 'USD' | 'LRD'; pricePeriod: string; coverUrl: string | null } | null;
+    blocked: boolean;
+    blockedByMe: boolean;
+    canSend: boolean;
+  };
+  messages: ChatMessage[];
+  hasMore: boolean;
+};
+export const getChats = () => request<{ items: ChatSummary[]; unread: number }>('/conversations');
+export const startChat = (listingId: string, body: string) => request<{ id: string }>('/conversations', { method: 'POST', body: { listingId, body } });
+export const getChat = (id: string, before?: string) => request<ChatThread>(`/conversations/${id}${before ? `?before=${before}` : ''}`);
+export const sendChatMessage = (id: string, body: string) => request<{ message: ChatMessage }>(`/conversations/${id}/messages`, { method: 'POST', body: { body } });
+export const markChatRead = (id: string) => request<void>(`/conversations/${id}/read`, { method: 'POST', body: {} });
+export const blockChat = (id: string, block: boolean) => request<void>(`/conversations/${id}/${block ? 'block' : 'unblock'}`, { method: 'POST', body: {} });
+export const reportChatMessage = (id: string, reason: 'scam' | 'harassment' | 'spam' | 'other', note?: string) =>
+  request<{ reported: boolean }>(`/messages/${id}/report`, { method: 'POST', body: { reason, ...(note ? { note } : {}) } });
+
+export type ChatReport = {
+  messageId: string;
+  status: string;
+  reasons: Array<{ reason: string; note: string | null; by: string }>;
+  sender: { id: string; name: string };
+  listing: { id: string; title: string } | null;
+  body: string;
+  hidden: boolean;
+  context: Array<{ id: string; fromSender: boolean; body: string; createdAt: string; reported: boolean }>;
+  reportedAt: string;
+  dueAt: string;
+  overdue: boolean;
+  decidedAt: string | null;
+};
+export const getChatReports = (status: 'open' | 'decided' = 'open') => request<{ items: ChatReport[] }>(`/admin/chat/reports?status=${status}`);
+export const decideChatReport = (messageId: string, outcome: 'remove' | 'dismiss', note?: string) =>
+  request<{ messageId: string; outcome: string }>(`/admin/chat/messages/${messageId}/decision`, { method: 'POST', body: { outcome, ...(note ? { note } : {}) } });
+
+// ---------- Reviews (feature.reviews) ----------
+
+export type ReviewItem = { id: string; rating: number; body: string | null; author: string; mine: boolean; createdAt: string; edited: boolean; reply: { text: string; at: string | null } | null };
+export type ReviewsView = {
+  listing: { average: number; count: number } | null;
+  owner: { average: number; count: number } | null;
+  items: ReviewItem[];
+  viewer: { canWrite: boolean; reason: string | null; existingId: string | null; isOwner: boolean } | null;
+  reportReasons: Record<string, string>;
+};
+export const getReviews = (listingId: string) => request<ReviewsView>(`/reviews?listingId=${listingId}`);
+export const writeReview = (listingId: string, rating: number, body?: string) => request<{ id: string }>('/reviews', { method: 'POST', body: { listingId, rating, ...(body ? { body } : {}) } });
+export const editReview = (id: string, changes: { rating?: number; body?: string }) => request<void>(`/reviews/${id}`, { method: 'PATCH', body: changes });
+export const deleteReview = (id: string) => request<void>(`/reviews/${id}`, { method: 'DELETE' });
+export const replyToReview = (id: string, reply: string) => request<void>(`/reviews/${id}/reply`, { method: 'POST', body: { reply } });
+export const reportReview = (id: string, reason: string, note?: string) => request<{ reported: boolean }>(`/reviews/${id}/report`, { method: 'POST', body: { reason, ...(note ? { note } : {}) } });
+export type ReportedReview = { id: string; rating: number; body: string | null; author: string; owner: string; listing: { id: string; title: string } | null; reportedBy: string; reason: string | null; note: string | null; reportedAt: string | null; contacts: Array<{ kind: string; at: string }> };
+export const getReportedReviews = () => request<{ items: ReportedReview[] }>('/admin/reviews/reported');
+export const decideReview = (id: string, outcome: 'keep' | 'hide') => request<{ id: string }>(`/admin/reviews/${id}/decision`, { method: 'POST', body: { outcome } });
+
+// ---------- Payments (pay-to-post, deposits, promotions; off at launch) ----------
+
+export type Payment = {
+  id: string;
+  purpose: 'listing_fee' | 'booking_deposit' | 'promotion' | string;
+  refId: string;
+  amountMinor: string;
+  currency: 'USD' | 'LRD';
+  amountLabel: string;
+  provider: string;
+  payee: string;
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'refunded';
+  failureReason: string | null;
+  createdAt: string;
+  completedAt: string | null;
+};
+export type PaymentProviderInfo = { key: string; label: string; available: boolean };
+export type ListingFeeQuote = {
+  listing: { id: string; title: string; category: string };
+  charging: boolean;
+  due: boolean;
+  amountMinor: string;
+  currency: 'USD';
+  amountLabel: string;
+  days: number;
+  paidUntil: string | null;
+  provider: PaymentProviderInfo;
+};
+export const getListingFeeQuote = (listingId: string) => request<ListingFeeQuote>(`/payments/quote?listingId=${encodeURIComponent(listingId)}`);
+export const payListingFee = (listingId: string, phone: string) =>
+  request<{ payment: Payment; approveOnPhone: boolean }>('/payments', { method: 'POST', body: { purpose: 'listing_fee', refId: listingId, phone } });
+export const getPayment = (id: string) => request<{ payment: Payment }>(`/payments/${encodeURIComponent(id)}`);
+export const listMyPayments = () => request<{ items: Payment[] }>('/payments');
+/** Test provider only: approve or decline as if on the phone. */
+export const testPaymentDecision = (id: string, approve: boolean) =>
+  request<{ payment: Payment }>(`/payments/${encodeURIComponent(id)}/test-decision`, { method: 'POST', body: { approve } });
+export type AdminPayment = Payment & { phone: string; payer: string | null };
+export type AdminPayments = {
+  provider: PaymentProviderInfo;
+  totals: Array<{ payee: string; currency: string; kind: string; amountMinor: string; count: number }>;
+  items: AdminPayment[];
+};
+export const getAdminPayments = (status = '') => request<AdminPayments>(`/admin/payments${status ? `?status=${status}` : ''}`);
+export const refundPaymentAdmin = (id: string, note: string) =>
+  request<{ payment: Payment }>(`/admin/payments/${encodeURIComponent(id)}/refund`, { method: 'POST', body: { note } });
+export const reconcilePaymentsAdmin = () => request<{ checked: number; settled: number; expired: number }>('/admin/payments/jobs/reconcile', { method: 'POST', body: {} });
+
+// ---------- Booking (hotels and guest houses; off at launch) ----------
+
+export type Booking = {
+  id: string;
+  role: 'guest' | 'owner' | 'staff';
+  status: 'requested' | 'accepted' | 'confirmed' | 'declined' | 'cancelled' | 'expired';
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  guests: number;
+  note: string | null;
+  ownerNote: string | null;
+  deposit: { amountMinor: string; currency: 'USD' | 'LRD'; label: string };
+  dueAt: string;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  listing: { id: string; title: string; priceAmountMinor: string; currency: string; pricePeriod: string; coverUrl: string | null } | null;
+  guest: { name: string; phone: string | null };
+  owner: { name: string; phone: string | null };
+  payment: Payment | null;
+};
+export const requestBooking = (input: { listingId: string; checkIn: string; checkOut: string; guests: number; note?: string }) =>
+  request<{ booking: Booking }>('/bookings', { method: 'POST', body: input });
+export const listBookings = (as: 'guest' | 'owner') => request<{ items: Booking[]; waiting?: number }>(`/bookings?as=${as}`);
+export const getBooking = (id: string) => request<{ booking: Booking; provider: PaymentProviderInfo }>(`/bookings/${encodeURIComponent(id)}`);
+export const answerBooking = (id: string, action: 'accept' | 'decline', note?: string) =>
+  request<{ booking: Booking }>(`/bookings/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: note ? { note } : {} });
+export const payBookingDeposit = (id: string, phone: string) => request<{ payment: Payment }>(`/bookings/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { phone } });
+export const cancelBooking = (id: string, note?: string) =>
+  request<{ booking: Booking; refunded: boolean }>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: note ? { note } : {} });
+
+// ---------- Promotions (featured slots and banners; off at launch) ----------
+
+export type PromoCard = { id: string; title: string; priceAmountMinor: string; currency: string; pricePeriod: string; verificationLevel: string; coverUrl: string | null };
+export type PromotionSlots = { featured: Array<{ promotionId: string; label: string; listing: PromoCard }>; banner: { promotionId: string; label: string; text: string; listing: PromoCard } | null };
+export type Promotion = {
+  id: string;
+  kind: 'featured' | 'banner';
+  status: 'pending_payment' | 'pending_review' | 'active' | 'rejected' | 'ended' | 'cancelled';
+  text: string | null;
+  days: number;
+  amount: { amountMinor: string; currency: string; label: string };
+  startsAt: string | null;
+  endsAt: string | null;
+  rejectReason: string | null;
+  impressions: number;
+  clicks: number;
+  listing: { id: string; title: string; community: string | null } | null;
+  createdAt: string;
+};
+export type PromotionQuote = {
+  listing: { id: string; title: string; status: string; community: string | null };
+  community: { open: true; left: number; confirmed: number; min: number; slots: number } | { open: false; reason: string; confirmed: number; min: number; slots: number } | null;
+  prices: Array<{ days: number; featured: string; banner: string }>;
+  provider: PaymentProviderInfo;
+};
+export const getPromotionSlots = (communityId: string) => request<PromotionSlots>(`/promotions/slots?communityId=${encodeURIComponent(communityId)}`);
+export const clickPromotion = (id: string) => request<void>(`/promotions/${encodeURIComponent(id)}/click`, { method: 'POST', body: {} });
+export const getPromotionQuote = (listingId: string) => request<PromotionQuote>(`/promotions/quote?listingId=${encodeURIComponent(listingId)}`);
+export const createPromotion = (input: { kind: 'featured' | 'banner'; listingId: string; days: number; text?: string }) => request<{ promotion: Promotion }>('/promotions', { method: 'POST', body: input });
+export const payPromotion = (id: string, phone: string) => request<{ payment: Payment }>(`/promotions/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { phone } });
+export const listMyPromotions = () => request<{ items: Promotion[] }>('/promotions');
+export const cancelPromotion = (id: string) => request<{ promotion: Promotion }>(`/promotions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} });
+export const getPromotionsToReview = () => request<{ items: Promotion[] }>('/admin/promotions');
+export const decidePromotion = (id: string, outcome: 'approve' | 'reject', reason?: string) =>
+  request<{ promotion: Promotion; refunded: boolean }>(`/admin/promotions/${encodeURIComponent(id)}/decision`, { method: 'POST', body: { outcome, ...(reason ? { reason } : {}) } });
+
+// ---------- Agent portal (property agents; off at launch) ----------
+
+export type AgentProfile = { businessName: string; licenceNo: string | null; officeAddress: string; status: 'pending' | 'approved' | 'rejected' | 'revoked'; note: string | null; appliedAt: string; decidedAt: string | null };
+export type AgentLeads = {
+  days: number;
+  totals: { listings: number; live: number; people: number; leads: number; views: number; unansweredAvailability: number };
+  listings: Array<{ id: string; title: string; status: string; community: string | null; views: number; saves: number; reveals: number; calls: number; whatsapp: number; messages: number; availability: number; bookings: number; people: number; unansweredAvailability: number }>;
+  recent: Array<{ at: string; kind: string; label: string; listingId: string; listing: string; seeker: string }>;
+};
+export const getAgentPortal = () => request<{ agent: AgentProfile | null; liveListings: number; cap: number; agentCap: number }>('/agent-portal/me');
+export const applyAgentPortal = (input: { businessName: string; licenceNo?: string; officeAddress: string }) => request<{ agent: AgentProfile }>('/agent-portal/apply', { method: 'POST', body: input });
+export const getAgentLeads = (days: number) => request<AgentLeads>(`/agent-portal/leads?days=${days}`);
+export const agentLeadsCsvUrl = (days: number) => `${API}/agent-portal/leads.csv?days=${days}`;
+export type AgentApplication = AgentProfile & { userId: string; name: string | null; phone: string | null; memberSince: string | null; listings: number };
+export const getAgentApplications = (status = 'pending') => request<{ items: AgentApplication[] }>(`/admin/agent-portal?status=${status}`);
+export const decideAgentApplication = (userId: string, outcome: 'approve' | 'reject' | 'revoke', note?: string) =>
+  request<{ status: string }>(`/admin/agent-portal/${encodeURIComponent(userId)}/decision`, { method: 'POST', body: { outcome, ...(note ? { note } : {}) } });
+
+// ---------- AI search (built-in parser; off at launch) ----------
+
+export type AskAnswer = { question: string; labels: string[]; ignored: string[]; params: Record<string, string>; matched: boolean };
+export const askSearch = (q: string) => request<AskAnswer>(`/search/ask?q=${encodeURIComponent(q)}`);
+
+// ---------- Disputes centre (off at launch) ----------
+
+export type Dispute = {
+  id: string;
+  role: 'opener' | 'other' | 'staff';
+  status: 'awaiting_response' | 'under_review' | 'resolved' | 'withdrawn';
+  reason: string;
+  reasonLabel: string;
+  wants: string;
+  description: string;
+  respondBy: string;
+  decideBy: string | null;
+  outcome: string | null;
+  outcomeNote: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  opener: { name: string; phone: string | null };
+  other: { name: string; phone: string | null };
+  booking: { id: string; checkIn: string; checkOut: string; status: string } | null;
+  payment: Payment | null;
+  listing: { id: string; title: string } | null;
+  messages: Array<{ id: string; side: string; author: string; mine: boolean; body: string; at: string }>;
+  overdue?: boolean;
+};
+export const DISPUTE_REASONS: Array<[string, string]> = [
+  ['no_show', 'The other side did not show up'],
+  ['not_as_listed', 'The place was not as listed'],
+  ['refund_not_received', 'A refund did not arrive'],
+  ['cancelled_unfairly', 'Cancelled without a good reason'],
+  ['overcharged', 'Charged more than agreed'],
+  ['other', 'Something else'],
+];
+export const openDispute = (input: { bookingId?: string; paymentId?: string; reason: string; wants: string; description: string }) => request<{ dispute: Dispute }>('/disputes', { method: 'POST', body: input });
+export const listDisputes = () => request<{ items: Dispute[] }>('/disputes');
+export const getDispute = (id: string) => request<{ dispute: Dispute }>(`/disputes/${encodeURIComponent(id)}`);
+export const postDisputeMessage = (id: string, body: string) => request<{ dispute: Dispute }>(`/disputes/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body } });
+export const withdrawDispute = (id: string) => request<{ dispute: Dispute }>(`/disputes/${encodeURIComponent(id)}/withdraw`, { method: 'POST', body: {} });
+export const getAdminDisputes = (status: 'open' | 'closed') => request<{ items: Dispute[] }>(`/admin/disputes?status=${status}`);
+export const staffDisputeMessage = (id: string, body: string) => request<{ ok: true }>(`/admin/disputes/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body } });
+export const decideDispute = (id: string, outcome: 'refund' | 'no_refund' | 'settled_outside', note: string) =>
+  request<{ dispute: Dispute; refunded: boolean }>(`/admin/disputes/${encodeURIComponent(id)}/decision`, { method: 'POST', body: { outcome, note } });
+
+// ---------- Bulk upload (off at launch) ----------
+
+export type BulkRow = { row: number; title: string; ok?: boolean; listingId?: string; errors?: Array<{ field: string; message: string }> };
+export const bulkTemplateUrl = (categoryKey: string) => `${API}/bulk/template?categoryKey=${encodeURIComponent(categoryKey)}`;
+export const previewBulk = (categoryKey: string, csv: string) => request<{ rows: BulkRow[]; good: number; bad: number }>('/bulk/preview', { method: 'POST', body: { categoryKey, csv } });
+export const importBulk = (categoryKey: string, csv: string, fileName?: string) =>
+  request<{ batchId: string; created: number; failed: number; report: BulkRow[] }>('/bulk/import', { method: 'POST', body: { categoryKey, csv, ...(fileName ? { fileName } : {}) } });
+export const listBulkBatches = () => request<{ items: Array<{ id: string; categoryKey: string; fileName: string | null; rows: number; created: number; failed: number; createdAt: string }> }>('/bulk/batches');

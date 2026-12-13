@@ -8,6 +8,7 @@ import { ListingPhoto } from '../ui/ListingCard';
 import { BottomNav, Page, Sheet, SiteFooter, StatusCard, TopBar } from '../ui/Shell';
 import { confirmedLabel, priceLabel, shortDate } from '../ui/format';
 import { useToast } from '../ui/state';
+import { useFeature } from '../ui/pilot';
 
 // Mockup tabs and the statuses each one shows.
 const TABS: Array<[string, string[]]> = [
@@ -66,6 +67,7 @@ function subline(listing: OwnerListing): string {
 
 /** My listings (my_listings mockup): every status, with edit, view, confirm and close. */
 export function MyListingsPage() {
+  const promotionsOn = useFeature('promotions');
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -227,6 +229,12 @@ export function MyListingsPage() {
                     <Icon name="bar_chart" className="text-[18px]" />
                     Views and contact taps
                   </Link>
+                  {promotionsOn && listing.status === 'active' && (
+                    <Link to={`/my-listings/${listing.id}/promote`} data-promote className="press w-full min-h-[36px] rounded inline-flex items-center justify-center gap-gutter-xs font-label text-label-md text-light-primary hover:bg-light-primary/5">
+                      <Icon name="campaign" className="text-[18px]" />
+                      Promote
+                    </Link>
+                  )}
                 </div>
               )}
               {listing.status === 'active' && (

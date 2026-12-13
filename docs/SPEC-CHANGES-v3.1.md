@@ -1,3 +1,5 @@
+> **Folded into the specification v3.2** (`docs/MonKpa Product and Engineering Specification v3.2.docx`, 13 December 2026). Kept as the change history.
+
 # MonKpa specification — changes for v3.1
 
 These changes go into "MonKpa — Product & Engineering Specification v3.0.docx". Each item names the section it changes.

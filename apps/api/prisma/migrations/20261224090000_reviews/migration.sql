@@ -1,0 +1,25 @@
+-- Reviews and ratings after a real contact (feature.reviews).
+CREATE TABLE `Review` (
+  `id` CHAR(36) NOT NULL,
+  `listingId` CHAR(36) NOT NULL,
+  `ownerId` CHAR(36) NOT NULL,
+  `authorId` CHAR(36) NOT NULL,
+  `rating` TINYINT NOT NULL,
+  `body` VARCHAR(1000) NULL,
+  `status` VARCHAR(12) NOT NULL DEFAULT 'published',
+  `ownerReply` VARCHAR(1000) NULL,
+  `ownerRepliedAt` DATETIME(3) NULL,
+  `reportedAt` DATETIME(3) NULL,
+  `reportedBy` CHAR(36) NULL,
+  `reportReason` VARCHAR(30) NULL,
+  `reportNote` VARCHAR(500) NULL,
+  `decidedBy` CHAR(36) NULL,
+  `decidedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  UNIQUE INDEX `Review_listingId_authorId_key`(`listingId`, `authorId`),
+  INDEX `Review_ownerId_status_idx`(`ownerId`, `status`),
+  INDEX `Review_listingId_status_createdAt_idx`(`listingId`, `status`, `createdAt`),
+  INDEX `Review_reportedAt_idx`(`reportedAt`),
+  PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

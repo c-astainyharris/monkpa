@@ -1,6 +1,6 @@
 # MonKpa UI and Specification Alignment
-Version: 1.0
-Baseline: Product & Engineering Specification v3.0 (8 Dec 2026)
+Version: 1.1
+Baseline: Product & Engineering Specification v3.2 (13 Dec 2026)
 Design source: `design-reference/stitch_monkpa_rental_marketplace_prototype/` (26 exported Stitch screens)
 Implementation baseline: `main` at commit `099f6fafbbb878fef312c2b8a2421612cfb9511e`
 
@@ -136,3 +136,22 @@ The mockups cover phones only. From 768 px the screens use a desktop layout buil
 The posting form and listing page take their wording, fields, price label and periods from the listing type (`apps/web/src/ui/listingTypes.ts` and the category registry) instead of room wording.
 
 Admin console, "Locations and categories": built as **Locations & Categories** in Admin (`pages/AdminLocations.tsx`): categories on/off with readiness, names, order and freshness days; county › district › community browser with counts, add, rename, spellings, merge and delete; the review of communities added by listers. Changes are the super admin's; admins can view.
+
+
+## Later features (v3.2): screens built, shown only while their switch is on
+
+The Stitch exports have no screens for these; they use the same components, tokens and layouts as the launch screens. While a switch is off none of these routes, links or buttons render (the pages show a "not open yet" state if opened directly), and the API answers 404.
+
+| Feature (switch) | Routes and entry points | Admin |
+|---|---|---|
+| Chat (`feature.messaging`) | "Message the owner" on a listing; `/messages`, `/messages/new`, `/messages/:id`; Account → Messages | Reports & Cases → Reported chat messages |
+| Reviews (`feature.reviews`) | Reviews section on the listing page (write, reply, report) | Reports & Cases → Reported reviews |
+| Pay-to-post (`feature.paid_listings`) | Submit in the posting form opens `/my-listings/:id/pay`; "Paid listing" label on search cards | Settings & Audit → Payments |
+| Payments (`feature.payments`) | Account → Payments (`/account/payments`) | Settings & Audit → Payments (refunds, reconciliation) |
+| Booking (`feature.booking`) | "Request to book" on hotels and guest houses; `/book/:listingId`, `/bookings`, `/bookings/:id` | — |
+| Promotions (`feature.promotions`) | "Promote" in My listings; `/my-listings/:id/promote`, `/promotions`; Featured strip and Sponsored line above search results | Reports & Cases → Sponsored banners to check |
+| Agent portal (`feature.agent_portal`) | Account → Agent portal (`/agent-portal`) | Users & Appeals → Property agents |
+| AI search (`feature.ai_search`) | "Ask in your own words" box on search | — |
+| Offline cache (`feature.offline_cache`) | "You are offline" banner on every page | — |
+| Disputes (`feature.disputes`) | "Open a dispute" on a booking, "Dispute" on a payment; `/disputes`, `/disputes/new`, `/disputes/:id` | Reports & Cases → Disputes |
+| Bulk upload (`feature.bulk_upload`) | Account → Bulk upload (`/bulk`) for the bulk_uploader role | Users & Appeals → give the Bulk uploader role |

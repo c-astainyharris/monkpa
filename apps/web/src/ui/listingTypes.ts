@@ -271,9 +271,10 @@ export type FilterKey = 'bathroomType' | 'waterSource' | 'power' | 'hasFence' | 
 
 export function filtersFor(category: string): FilterKey[] {
   if (category === 'empty_single_room') return ['bathroomType', 'waterSource', 'power', 'hasFence', 'furnished'];
-  if (category === 'apartment' || category === 'whole_house') return ['dealType', 'bedrooms', 'waterSource', 'power', 'hasFence', 'furnished'];
-  if (category === 'shop,office') return ['dealType', 'power'];
-  if (category === 'hotel,guest_house') return ['power'];
+  if (category === 'apartment' || category === 'whole_house' || category === 'apartment,whole_house') return ['dealType', 'bedrooms', 'waterSource', 'power', 'hasFence', 'furnished'];
+  if (category === 'shop,office' || category === 'shop' || category === 'office') return ['dealType', 'power'];
+  if (category === 'land') return ['dealType'];
+  if (category === 'hotel,guest_house' || category === 'hotel' || category === 'guest_house') return ['power'];
   if (category === 'all') return ['power', 'waterSource', 'furnished'];
   return [];
 }

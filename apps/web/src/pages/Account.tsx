@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AppealsPanel } from '../ui/Appeal';
+import { useFeature } from '../ui/pilot';
+import { usePaymentsOn } from './Payments';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { updateProfile } from '../api';
 import { useAuth } from '../auth';
@@ -26,6 +28,13 @@ export function AccountPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { user, loading, setUser, signOut } = useAuth();
+  const chatOn = useFeature('messaging');
+  const paymentsOn = usePaymentsOn();
+  const bookingOn = useFeature('booking');
+  const portalOn = useFeature('agent_portal');
+  const promotionsOn = useFeature('promotions');
+  const disputesOn = useFeature('disputes');
+  const bulkOn = useFeature('bulk_upload');
   const [name, setName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [error, setError] = useState('');
@@ -74,6 +83,13 @@ export function AccountPage() {
           },
         ]
       : []),
+    ...(chatOn ? [{ to: '/messages', icon: 'forum' as IconName, label: 'Messages' }] : []),
+    ...(disputesOn ? [{ to: '/disputes', icon: 'gavel' as IconName, label: 'Disputes' }] : []),
+    ...(bulkOn && user?.roles.some((role) => ['bulk_uploader', 'super_admin', 'admin'].includes(role)) ? [{ to: '/bulk', icon: 'upload_file' as IconName, label: 'Bulk upload' }] : []),
+    ...(portalOn ? [{ to: '/agent-portal', icon: 'storefront' as IconName, label: 'Agent portal' }] : []),
+    ...(promotionsOn ? [{ to: '/promotions', icon: 'campaign' as IconName, label: 'Promotions' }] : []),
+    ...(bookingOn ? [{ to: '/bookings', icon: 'calendar_month' as IconName, label: 'Bookings' }] : []),
+    ...(paymentsOn ? [{ to: '/account/payments', icon: 'payments' as IconName, label: 'Payments' }] : []),
     { to: '/saved', icon: 'favorite', label: 'Saved rooms' },
     { to: '/contacts', icon: 'history', label: 'Contact history' },
     { to: '/safety', icon: 'shield', label: 'Safety Centre' },

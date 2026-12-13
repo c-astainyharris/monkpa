@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useFeature } from '../ui/pilot';
+import { ReviewsSection } from '../ui/Reviews';
 import { ApiError, getLatestRate, getListing, recordTap, recordView, reportListing, requestAvailability, revealContact, type Contact, type Listing, type ReportReason } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../ui/Icon';
@@ -43,6 +45,9 @@ const listingIdFrom = (params: { id?: string; slug?: string }) =>
   params.id ?? params.slug?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)?.[0]?.toLowerCase() ?? '';
 
 export function ListingDetails() {
+  const chatOn = useFeature('messaging');
+  const bookingOn = useFeature('booking');
+  const reviewsOn = useFeature('reviews');
   const id = listingIdFrom(useParams());
   const { user } = useAuth();
   const toast = useToast();
@@ -230,6 +235,28 @@ export function ListingDetails() {
           <span>WhatsApp</span>
         </>,
         'press inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded bg-light-secondary text-light-on-secondary hover:opacity-90 hover:shadow-card transition font-label text-label-lg',
+      )}
+      {/* Booking (feature.booking): hotels and guest houses take date requests. */}
+      {bookingOn && (item.categoryKey === 'hotel' || item.categoryKey === 'guest_house') && (
+        <Link
+          to={`/book/${item.id}`}
+          data-book
+          className="press col-span-2 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded bg-light-primary-container text-light-on-primary-container font-label text-label-lg"
+        >
+          <Icon name="calendar_month" className="text-[20px]" />
+          <span>Request to book</span>
+        </Link>
+      )}
+      {/* In-app chat (feature.messaging): shown only when it is switched on. */}
+      {chatOn && (
+        <Link
+          to={`/messages/new?listing=${item.id}`}
+          data-message-owner
+          className="press col-span-2 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded border border-light-outline text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg"
+        >
+          <Icon name="forum" className="text-[20px]" />
+          <span>Message the owner</span>
+        </Link>
       )}
     </div>
   );
@@ -444,6 +471,13 @@ export function ListingDetails() {
                       {item.owner?.phoneConfirmed ? " Only the owner's phone number was confirmed with an SMS code." : ''} Visit before you pay anything.
                     </p>
                   </section>
+                )}
+
+                {/* Reviews after a real contact (feature.reviews): shown only when it is switched on. */}
+                {reviewsOn && (
+                  <div className="mx-gutter-md md:mx-0">
+                    <ReviewsSection listingId={item.id} />
+                  </div>
                 )}
 
                 <div className="flex items-center justify-center lg:justify-start pb-gutter-md">

@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: MonKpa API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
     Phone sign-in, the gazetteer, public listing search and read, and draft creation and
-    submit-for-review. Protected routes need the session cookie from phone sign-in.
+    submit-for-review. Protected routes need the session cookie from phone sign-in. The
+    later features (chat, reviews, payments, booking, promotions, agent portal, AI search,
+    disputes, bulk upload) are listed at the end; each answers 404 while its switch is off.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -2074,6 +2076,642 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  # ---- Later features (built, switched off; each answers 404 while its switch is off) ----
+  /conversations:
+    get:
+      operationId: listConversations
+      description: >
+        Inbox with unread counts. feature.messaging; 404 while off.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: startConversation
+      description: >
+        Start or reopen the chat for one listing with the first message. Limits chat.new_conversations_per_day; restricted accounts 403.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /conversations/{id}:
+    get:
+      operationId: getConversation
+      description: >
+        Messages, newest page; ?before= for older.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /conversations/{id}/messages:
+    post:
+      operationId: sendMessage
+      description: >
+        Send a message (chat.messages_per_hour). Seeker gets 409 chat.listing_closed once the listing closes. Scam wording adds a warning and a report.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /conversations/{id}/read:
+    post:
+      operationId: markConversationRead
+      description: >
+        Mark read.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /conversations/{id}/block:
+    post:
+      operationId: blockConversation
+      description: >
+        Block the other side.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /conversations/{id}/unblock:
+    post:
+      operationId: unblockConversation
+      description: >
+        Unblock.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /messages/{id}/report:
+    post:
+      operationId: reportMessage
+      description: >
+        Report a message (one open report per person).
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/chat/reports:
+    get:
+      operationId: listChatReports
+      description: >
+        Reported messages with context and due time. Moderators.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/chat/messages/{id}/decision:
+    post:
+      operationId: decideChatReport
+      description: >
+        remove or dismiss; audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reviews:
+    get:
+      operationId: listReviews
+      description: >
+        ?listingId= Reviews, averages and what the viewer may do. feature.reviews.
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createReview
+      description: >
+        1–5 stars and words; needs a contact 24 h–180 days old (422 otherwise); one per listing (409).
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reviews/{id}:
+    patch:
+      operationId: editReview
+      description: >
+        Author, within 30 days.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteReview
+      description: >
+        Author.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reviews/{id}/reply:
+    post:
+      operationId: replyReview
+      description: >
+        Owner, once.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reviews/{id}/report:
+    post:
+      operationId: reportReview
+      description: >
+        Report a review.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/reviews/reported:
+    get:
+      operationId: listReportedReviews
+      description: >
+        With the author's contacts as proof. Moderators.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/reviews/{id}/decision:
+    post:
+      operationId: decideReview
+      description: >
+        keep or hide; audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /payments/quote:
+    get:
+      operationId: getListingFeeQuote
+      description: >
+        ?listingId= Pay-to-post price, whether due, paid until. feature.paid_listings.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /payments:
+    post:
+      operationId: payListingFee
+      description: >
+        { purpose: listing_fee, refId, phone } Starts a mobile-money charge; approve on the phone. 503 when the provider is not connected.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listMyPayments
+      description: >
+        My payments.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /payments/{id}:
+    get:
+      operationId: getPayment
+      description: >
+        One payment (poll while pending).
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /payments/{id}/test-decision:
+    post:
+      operationId: testPaymentDecision
+      description: >
+        Test provider only: { approve } as if on the phone. 404 with a live provider.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /payments/callback/{provider}:
+    post:
+      operationId: paymentCallback
+      description: >
+        Provider callback, HMAC-SHA256 of the raw body (X-MonKpa-Signature). 401 on a bad signature. Works whatever the switches say.
+      parameters:
+        - { in: path, name: provider, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/payments:
+    get:
+      operationId: listPaymentsAdmin
+      description: >
+        Payments and ledger totals. Admin, super admin.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/payments/{id}/refund:
+    post:
+      operationId: refundPayment
+      description: >
+        { note } Refund a succeeded payment; ledger refund row; audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/payments/jobs/reconcile:
+    post:
+      operationId: reconcilePayments
+      description: >
+        Ask the provider about pending payments now.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings:
+    post:
+      operationId: requestBooking
+      description: >
+        { listingId, checkIn, checkOut, guests, note? } Hotels and guest houses only. feature.booking.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listBookings
+      description: >
+        ?as=guest|owner
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      description: >
+        Guest or owner.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{id}/accept:
+    post:
+      operationId: acceptBooking
+      description: >
+        Owner. With payments on → accepted (deposit due 24 h); otherwise confirmed.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{id}/decline:
+    post:
+      operationId: declineBooking
+      description: >
+        Owner.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{id}/pay:
+    post:
+      operationId: payBookingDeposit
+      description: >
+        { phone } Guest pays the deposit to the owner's number.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      description: >
+        { note } Owner (reason required) or guest; refund rules apply.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/bookings:
+    get:
+      operationId: listBookingsAdmin
+      description: >
+        Staff view.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/bookings/jobs/expire:
+    post:
+      operationId: expireBookings
+      description: >
+        Lapse unanswered requests and unpaid deposits now.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions/slots:
+    get:
+      operationId: getPromotionSlots
+      description: >
+        ?communityId= Featured listings and one banner, labelled. feature.promotions.
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions/{id}/click:
+    post:
+      operationId: clickPromotion
+      description: >
+        Count an open (204).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions/quote:
+    get:
+      operationId: getPromotionQuote
+      description: >
+        ?listingId= Prices and whether the community takes promotions (20 confirmed listings).
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions:
+    post:
+      operationId: createPromotion
+      description: >
+        { kind: featured|banner, listingId, days: 7|14|30, text? }
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listMyPromotions
+      description: >
+        My promotions with views and opens.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions/{id}/pay:
+    post:
+      operationId: payPromotion
+      description: >
+        { phone }
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /promotions/{id}/cancel:
+    post:
+      operationId: cancelPromotion
+      description: >
+        Unpaid only.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/promotions:
+    get:
+      operationId: listPromotionsToReview
+      description: >
+        Banners waiting. Moderators.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/promotions/{id}/decision:
+    post:
+      operationId: decidePromotion
+      description: >
+        approve or reject (reason; refunds); audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/promotions/jobs/end:
+    post:
+      operationId: endPromotions
+      description: >
+        End runs past their date now.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /agent-portal/me:
+    get:
+      operationId: getAgentPortal
+      description: >
+        Application state and live-listing cap. feature.agent_portal.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /agent-portal/apply:
+    post:
+      operationId: applyAgentPortal
+      description: >
+        { businessName, licenceNo?, officeAddress }
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /agent-portal/leads:
+    get:
+      operationId: getAgentLeads
+      description: >
+        ?days=7|30|90 Approved agents only (403 portal.not_approved).
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /agent-portal/leads.csv:
+    get:
+      operationId: getAgentLeadsCsv
+      description: >
+        CSV of leads; seekers as labels.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/agent-portal:
+    get:
+      operationId: listAgentApplications
+      description: >
+        ?status= Admin, super admin.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/agent-portal/{userId}/decision:
+    post:
+      operationId: decideAgentApplication
+      description: >
+        approve, reject or revoke (note); audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: userId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /search/ask:
+    get:
+      operationId: askSearch
+      description: >
+        ?q= Built-in parser: { understood, labels, ignored, params, matched }. Results come from GET /listings. feature.ai_search.
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /disputes:
+    post:
+      operationId: openDispute
+      description: >
+        { bookingId | paymentId, reason, wants, description } Within 30 days; one open per booking or payment. feature.disputes.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listDisputes
+      description: >
+        Mine.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /disputes/{id}:
+    get:
+      operationId: getDispute
+      description: >
+        A side of the dispute.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /disputes/{id}/messages:
+    post:
+      operationId: postDisputeMessage
+      description: >
+        The other side's first answer moves it to staff review.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /disputes/{id}/withdraw:
+    post:
+      operationId: withdrawDispute
+      description: >
+        Opener.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/disputes:
+    get:
+      operationId: listDisputesAdmin
+      description: >
+        ?status=open|closed Staff, with both numbers.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/disputes/{id}/messages:
+    post:
+      operationId: staffDisputeMessage
+      description: >
+        Write to both sides.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/disputes/{id}/decision:
+    post:
+      operationId: decideDispute
+      description: >
+        { outcome: refund|no_refund|settled_outside, note } Refund through the provider; audited.
+      security: [{ session: [] }, { devUser: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bulk/template:
+    get:
+      operationId: getBulkTemplate
+      description: >
+        ?categoryKey= CSV header and an example row. bulk_uploader, admin, super admin. feature.bulk_upload.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bulk/preview:
+    post:
+      operationId: previewBulk
+      description: >
+        { categoryKey, csv } Check up to 200 rows; saves nothing.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bulk/import:
+    post:
+      operationId: importBulk
+      description: >
+        { categoryKey, csv, fileName? } Good rows become drafts; per-row report.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bulk/batches:
+    get:
+      operationId: listBulkBatches
+      description: >
+        Earlier imports.
+      security: [{ session: [] }, { devUser: [] }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:

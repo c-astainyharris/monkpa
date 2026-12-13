@@ -118,6 +118,7 @@ export function ListingCard({
             </span>
             {badge && <span className={`px-gutter-xs py-0.5 rounded-sm ${badge.className} font-label text-label-sm`}>{badge.label}</span>}
           </div>
+          {(listing.paidPlacement || listing.featured) && <span data-paid-label className="self-start px-gutter-xs py-0.5 rounded-sm bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">{listing.featured ? 'Featured' : 'Paid listing'}</span>}
           <Link to={href} className="font-title text-title-md text-light-on-surface hover:text-light-primary">
             {listing.title}
           </Link>
@@ -151,6 +152,7 @@ export function ListingCard({
           <span className="font-headline text-headline-md text-light-primary tabular-nums">{price}</span>
           {approx && <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums" title="Converted with MonKpa's reference rate">{approx}</span>}
         </span>
+        {(listing.paidPlacement || listing.featured) && <span data-paid-label className="self-start px-gutter-xs py-0.5 rounded-sm bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">{listing.featured ? 'Featured' : 'Paid listing'}</span>}
         <Link to={href} className="font-title text-title-md text-light-on-surface hover:text-light-primary block">
           {listing.title}
         </Link>

@@ -4,6 +4,8 @@ import { getListings, type ExchangeRateInfo, type Listing, type ListingQuery } f
 import { shortDate } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { ListingCard, ListingCardSkeleton } from '../ui/ListingCard';
+import { PromotionStrip } from './Promotions';
+import { AskBox } from '../ui/AskBox';
 import { BottomNav, Container, Page, SiteFooter, TopBar } from '../ui/Shell';
 import { filtersFor, typeCopy, useCategories, type FilterKey } from '../ui/listingTypes';
 import { loadPlace, placeParams } from '../ui/state';
@@ -145,6 +147,7 @@ export function SearchPage() {
       furnished: typed('furnished'),
       dealType: typed('dealType'),
       bedrooms: typed('bedrooms'),
+      kitchen: value('kitchen'),
       verifiedOnly: value('verifiedOnly'),
       ...placeIds,
       limit: String(PAGE_SIZE),
@@ -458,6 +461,8 @@ export function SearchPage() {
               </div>
             </section>
 
+            <AskBox setParams={setParams} />
+
             {showMap && <PinMap items={items ?? []} placeLabel={placeLabel} onClose={() => setShowMap(false)} onOpen={(id) => navigate(`/listing/${id}`)} />}
 
             {error && (
@@ -465,6 +470,9 @@ export function SearchPage() {
                 {error}
               </p>
             )}
+
+            {/* Promotions (feature.promotions): labelled, above and apart from the ranked results. */}
+            {placeIds.communityId && <PromotionStrip communityId={placeIds.communityId} />}
 
             {items === null && (
               <div className={`grid gap-gutter-md md:gap-gutter-lg ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>

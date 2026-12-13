@@ -19,6 +19,7 @@ type ProblemExtras = {
 const TITLES: Record<number, string> = {
   400: 'Bad request',
   401: 'Sign-in required',
+  402: 'Payment required',
   403: 'Not allowed',
   404: 'Not found',
   409: 'Conflict',
@@ -29,6 +30,7 @@ const TITLES: Record<number, string> = {
   423: 'Locked',
   429: 'Too many requests',
   500: 'Server error',
+  503: 'Service unavailable',
   501: 'Not built yet',
 };
 

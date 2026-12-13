@@ -30,6 +30,17 @@ import { shareRoutes } from './modules/share/routes.js';
 import { caseRoutes } from './modules/cases/routes.js';
 import { agentRoutes } from './modules/agents/routes.js';
 import { categoryAdminRoutes } from './modules/admin/categories.js';
+import { chatRoutes, startChatJobs } from './modules/chat/routes.js';
+import { attachRealtime } from './modules/chat/realtime.js';
+import { reviewRoutes } from './modules/reviews/routes.js';
+import { paymentRoutes } from './modules/payments/routes.js';
+import { bookingRoutes, startBookingJobs } from './modules/booking/routes.js';
+import { promotionRoutes, startPromotionJobs } from './modules/promotions/routes.js';
+import { portalRoutes } from './modules/portal/routes.js';
+import { askRoutes } from './modules/ask/routes.js';
+import { disputeRoutes } from './modules/disputes/routes.js';
+import { bulkRoutes } from './modules/bulk/routes.js';
+import { paidListingIds, startPaymentJobs } from './modules/payments/service.js';
 import { appealRoutes, userAdminRoutes } from './modules/cases/users.js';
 import { listingPath } from './modules/share/page.js';
 import { startOutbox } from './modules/notify/service.js';
@@ -60,7 +71,15 @@ app.use(shareRoutes(prisma));
 app.use(helmet());
 // Cookies cross from the web app to the API, so CORS names the web origin(s) and allows credentials.
 app.use(cors({ origin: auth.webOrigins, credentials: true }));
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    // Payment provider callbacks are signed over the exact bytes sent.
+    verify: (req, _res, buf) => {
+      if ((req as { url?: string }).url?.startsWith('/api/v1/payments/callback/')) (req as unknown as { rawBody: string }).rawBody = buf.toString('utf8');
+    },
+  }),
+);
 
 // Development uploads (MEDIA_MODE=local) are served from disk; production media is on Cloudinary.
 const media = mediaConfig();
@@ -192,6 +211,15 @@ app.use('/api/v1', userAdminRoutes(prisma));
 app.use('/api/v1', appealRoutes(prisma));
 app.use('/api/v1', agentRoutes(prisma));
 app.use('/api/v1', categoryAdminRoutes(prisma));
+app.use('/api/v1', chatRoutes(prisma));
+app.use('/api/v1', reviewRoutes(prisma));
+app.use('/api/v1', paymentRoutes(prisma));
+app.use('/api/v1', bookingRoutes(prisma));
+app.use('/api/v1', promotionRoutes(prisma));
+app.use('/api/v1', portalRoutes(prisma));
+app.use('/api/v1', askRoutes(prisma));
+app.use('/api/v1', disputeRoutes(prisma));
+app.use('/api/v1', bulkRoutes(prisma));
 
 app.get(
   '/api/v1/listings',
@@ -320,6 +348,8 @@ app.get(
         media: { select: { kind: true } },
       },
     });
+    // Pay-to-post (feature.paid_listings): listings with a paid period come first, labelled.
+    const paid = await paidListingIds(prisma, rows.map((row) => row.id), now);
     const candidates: Candidate[] = rows.map((row) => {
       const amount = Number(row.priceAmountMinor);
       return {
@@ -337,6 +367,7 @@ app.get(
         districtId: row.districtId,
         // Price order compares US cents; LRD is converted when a rate exists.
         priceSortMinor: row.currency === 'LRD' ? (rate ? amount / rate.rate : amount) : amount,
+        paid: paid.has(row.id),
       };
     });
     const { page, hasMore, last } = paginate(candidates, sort, now, textSignal, limit, cursor);
@@ -350,6 +381,7 @@ app.get(
         .filter((item): item is NonNullable<typeof item> => Boolean(item))
         .map((item) => ({
           ...toPublicListing(item),
+          paidPlacement: paid.has(item.id),
           // "≈" price in the currency the reader filtered by.
           approxPrice:
             rate && displayCurrency && item.currency !== displayCurrency
@@ -503,13 +535,19 @@ function verificationChecks(evidence: unknown): Array<{ key: string; at: string 
 app.use((_req, res) => sendProblem(res, 404, 'not_found', 'Route not found.'));
 app.use(problemErrorHandler);
 
-app.listen(port, () => console.log(`MonKPa API listening on http://localhost:${port}`));
+const server = app.listen(port, () => console.log(`MonKPa API listening on http://localhost:${port}`));
+// In-app chat realtime (Socket.IO at /api/v1/realtime); refuses connections while feature.messaging is off.
+void attachRealtime(server, prisma);
 // Hourly: queued listings move into review as the daily cap allows (REQ-MOD-001).
 if (process.env.JOBS_ENABLED !== 'false') {
   startModerationJobs(prisma);
   startAvailabilityJobs(prisma);
   startVerificationJobs(prisma);
   startOutbox(prisma);
+  startChatJobs(prisma);
+  startPaymentJobs(prisma);
+  startBookingJobs(prisma);
+  startPromotionJobs(prisma);
 }
 process.on('SIGINT', async () => {
   await prisma.$disconnect();

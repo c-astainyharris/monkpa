@@ -23,25 +23,33 @@ const changeSchema = z
   })
   .strict();
 
+/** Features whose routes exist: when switched on, requests pass to them. */
+export const BUILT = new Set<string>(['messaging', 'reviews', 'payments', 'paid_listings', 'booking', 'promotions', 'agent_portal', 'ai_search', 'offline_cache', 'disputes', 'bulk_upload']);
+
 /** Feature switches with routes: while off, these paths answer 404 exactly like unknown routes. */
 export const FEATURE_ROUTES: Record<string, string[]> = {
-  messaging: ['/conversations', '/messages'],
-  payments: ['/payments'],
-  booking: ['/bookings'],
-  reviews: ['/reviews'],
-  disputes: ['/disputes'],
-  promotions: ['/promotions'],
+  messaging: ['/conversations', '/messages', '/admin/chat'],
+  // /payments and /admin/payments are gated in the payments module: open while pay-to-post,
+  // payments or promotions is on, and the provider callback always works.
+  booking: ['/bookings', '/admin/bookings'],
+  reviews: ['/reviews', '/admin/reviews'],
+  disputes: ['/disputes', '/admin/disputes'],
+  bulk_upload: ['/bulk'],
+  promotions: ['/promotions', '/admin/promotions'],
+  agent_portal: ['/agent-portal', '/admin/agent-portal'],
+  ai_search: ['/search/ask'],
 };
 
 /**
  * Gate one feature's routes on its switch. Off: 404 not_found (nothing reveals the feature).
- * On: the feature is not built yet, so 501 not_built.
+ * On: the request goes on to the feature's routes; a feature with no routes yet answers 501.
  */
 export function featureGate(prisma: PrismaClient, feature: string): RequestHandler {
   return (_req, res, next) => {
     getSettingValue(prisma, `feature.${feature}` as SettingKey)
       .then((on) => {
         if (on !== true) return sendProblem(res, 404, 'not_found', 'Route not found.');
+        if (BUILT.has(feature)) return next();
         return sendProblem(res, 501, 'not_built', 'This feature is switched on but not built yet.');
       })
       .catch(next);

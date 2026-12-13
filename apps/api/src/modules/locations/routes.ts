@@ -185,8 +185,8 @@ export function locationRoutes(prisma: PrismaClient): Router {
     '/config',
     asyncRoute(async (_req, res) => {
       const [pilot, features] = await Promise.all([pilotCounty(prisma), enabledFeatures(prisma)]);
-      // Short cache: a switch turned off in the admin hides its screens within a minute.
-      res.setHeader('Cache-Control', 'public, max-age=60');
+      // Not cached: a switch turned on or off shows on the next page load.
+      res.setHeader('Cache-Control', 'no-cache');
       // REQ-ADM-001: only switched-on features are named; the web app shows nothing for the rest.
       res.json({ pilotCounty: pilot, features });
     }),

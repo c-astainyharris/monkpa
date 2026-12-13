@@ -820,10 +820,11 @@ function AppealsList({ onOpenUser }: { onOpenUser: (id: string) => void }) {
   );
 }
 
-const ROLE_LABEL: Array<['field_agent' | 'moderator' | 'admin', string, string]> = [
+const ROLE_LABEL: Array<['field_agent' | 'moderator' | 'admin' | 'bulk_uploader', string, string]> = [
   ['field_agent', 'Field agent', 'Lists rooms for owners in assigned communities and records site visits.'],
   ['moderator', 'Moderator', 'Reviews listings and handles reports.'],
   ['admin', 'Admin', 'Everything a moderator does, plus users, appeals and field agents.'],
+  ['bulk_uploader', 'Bulk uploader', 'NGOs, government offices and school proprietors: may import listings from a spreadsheet (when bulk upload is on). Not a staff role.'],
 ];
 
 /** Super admin only: "adding a team later means assigning a role, not changing code". */
@@ -832,8 +833,8 @@ function RolesBlock({ item, onChanged }: { item: UserDetail; onChanged: () => vo
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   if (!user?.roles.includes('super_admin') || item.id === user.id || item.roles.includes('super_admin') || item.status !== 'active') return null;
-  const toggle = async (role: 'field_agent' | 'moderator' | 'admin', grant: boolean) => {
-    if (grant && !window.confirm(`Make ${item.name ?? 'this person'} a ${role.replace('_', ' ')}? They will need an authenticator app to open the admin area.`)) return;
+  const toggle = async (role: 'field_agent' | 'moderator' | 'admin' | 'bulk_uploader', grant: boolean) => {
+    if (grant && role !== 'bulk_uploader' && !window.confirm(`Make ${item.name ?? 'this person'} a ${role.replace('_', ' ')}? They will need an authenticator app to open the admin area.`)) return;
     setBusy(true);
     try {
       await setRole(item.id, role, grant);

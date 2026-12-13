@@ -16,7 +16,9 @@ import { createHash } from 'node:crypto';
  *   location      0–25  when the words name a place ("room in Red Light"): in that community 25,
  *                       elsewhere in its district 10. Naming a place is close to choosing it, so
  *                       this outweighs a badge or a fuller listing.
- * Paying never changes the rank (no paid placement exists).
+ * Pay-to-post (feature.paid_listings, off at launch): in "Most relevant", a listing with a paid
+ * period comes before unpaid ones and is labelled "Paid listing"; inside each group the score
+ * above decides. Paying never changes the badge, and the other sorts ignore it.
  */
 
 export const PAGE_DEFAULT = 20;
@@ -38,6 +40,8 @@ export type Candidate = {
   districtId: string | null;
   /** Price in US cents for sorting by price (other currency converted when a rate exists). */
   priceSortMinor: number;
+  /** A paid period covers now (only set while pay-to-post is on). */
+  paid?: boolean;
 };
 
 export type TextSignal = {
@@ -91,7 +95,7 @@ export const SORTS: Sort[] = ['relevant', 'price_asc', 'newest', 'confirmed'];
  */
 type Key = Array<number | string>;
 const ASCENDING: Record<Sort, boolean[]> = {
-  relevant: [false, false, false],
+  relevant: [false, false, false, false],
   price_asc: [true, false],
   newest: [false],
   confirmed: [false, false],
@@ -106,7 +110,7 @@ export function sortKey(sort: Sort, item: Candidate, now: Date, text: TextSignal
     case 'confirmed':
       return [item.lastConfirmedAt.getTime(), item.createdAt.getTime()];
     default:
-      return [rankScore(item, now, text), item.lastConfirmedAt.getTime(), item.createdAt.getTime()];
+      return [item.paid ? 1 : 0, rankScore(item, now, text), item.lastConfirmedAt.getTime(), item.createdAt.getTime()];
   }
 }
 

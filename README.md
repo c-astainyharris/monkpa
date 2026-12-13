@@ -1,36 +1,47 @@
 # MonKpa
 
-MonKpa helps people in Liberia find an empty room, apartment or house in the community they want, and reach the owner directly by Call or WhatsApp. It also lists shops, offices, hotels, guest houses, restaurants and cook shops. The first launch is a pilot in **Montserrado County**.
+MonKpa helps people in Liberia find an empty room, apartment or house in the community they want, and reach the owner directly by Call or WhatsApp. It also lists shops, offices, hotels, guest houses, restaurants and cook shops. The first launch is a pilot in **Montserrado County**, free for listers for the first year.
 
-The product rules come from `docs/MonKpa — Product & Engineering Specification v3.0.docx` (now at v3.1; the latest changes are summarised in `docs/SPEC-CHANGES-v3.1.md`). The original 26 mobile screen designs are kept in `design-reference/`.
+The product rules are in `docs/MonKpa Product and Engineering Specification v3.2.docx`. Version 3.2 describes what is built, including every feature that starts switched off. The original 26 mobile screen designs are in `design-reference/`.
 
 ## Contents
+- [What MonKpa does](#what-monkpa-does)
 - [Stack](#stack)
 - [Start locally](#start-locally)
 - [Updating an existing setup](#updating-an-existing-setup)
 - [Demo data and accounts](#demo-data-and-accounts)
 - [What is built](#what-is-built)
-- [Feature notes](#feature-notes)
+- [Launch features](#launch-features)
+- [Features that start switched off](#features-that-start-switched-off)
+- [Admin console](#admin-console)
 - [Settings](#settings)
+- [Environment variables](#environment-variables)
+- [Deployment](#deployment)
 - [Tests](#tests)
 - [Project structure](#project-structure)
-- [Not production-ready yet](#not-production-ready-yet)
-- [Roadmap](#roadmap)
+- [Before a public launch](#before-a-public-launch)
+
+## What MonKpa does
+- **Seekers** search by community, price and type; see photos, the place on a map and when the owner last confirmed it; and reveal the owner's number to Call or WhatsApp. They can save listings, ask "still available?", and report scams.
+- **Listers** post in seven steps (type, details and price, place, 3 to 5 photos, contact, preview, submit), keep listings current with one tap, and see views and contact taps on a dashboard. They can ask for a **Verified** badge (call and ownership proof) or **MonKpa Certified** (site visit).
+- **Staff** review every listing before it shows, handle reports, appeals, badges, field agents, places and categories, and change settings, all with an authenticator app and an audit log nobody can edit.
+- **Later features** (chat, reviews, pay-to-post, payments, booking, promotions, agent portal, AI search, offline mode, disputes, bulk upload) are built and tested but **switched off**. The super admin turns each on from Settings when its gate in the spec is met.
 
 ## Stack
-- **Web:** React 18, TypeScript, Vite 6, Tailwind CSS 3.4 with the mockups' design tokens (`apps/web/tailwind.config.js`). Fonts (Jost, Radio Canada Big, Red Hat Mono) and Material Symbols icons are self-hosted.
-- **API:** Node.js, Express, TypeScript, Zod validation, Problem+JSON errors.
-- **Data:** MySQL 8 through Prisma.
+- **Web:** React 18, TypeScript, Vite 6, Tailwind CSS 3.4 with the mockups' design tokens. Fonts and Material Symbols icons are self-hosted. One service worker (`apps/web/public/sw.js`) handles web push and, when switched on, the offline cache.
+- **API:** Node.js 20+, Express, TypeScript (run with `tsx`), Zod validation, Problem+JSON errors, Socket.IO for chat.
+- **Data:** MySQL 8 through Prisma 6. Redis is optional (shares chat between API instances).
 - **Media:** Cloudinary in production; files on disk in development.
-- **Local services:** Docker Compose (MySQL, Redis).
+- **Messages:** Orange Liberia SMS API, any SMTP service, web push (VAPID).
+- **Payments:** one adapter for Orange Money and MTN MoMo; a test provider until merchant keys exist. MonKpa never holds anyone's money.
 
 ## Start locally
 Requirements: Node.js 20.19+ or 22.12+, npm, and Docker Desktop (or a local MySQL 8).
 
-Windows PowerShell or CMD, in the `monkpa` folder:
+In the `monkpa` folder (Windows PowerShell or CMD works):
 
-1. Copy `.env.example` to `.env`. Set `MYSQL_PASSWORD` and `MYSQL_ROOT_PASSWORD`, and make `DATABASE_URL` use the same user, password and port.
-2. Start the database: `docker compose up -d mysql`
+1. Copy `.env.example` to `.env`. Set `MYSQL_PASSWORD` and `MYSQL_ROOT_PASSWORD`, and make `DATABASE_URL` use the same user, password and port. Set `SUPER_ADMIN_PHONE` to your number.
+2. Start the database: `docker compose up -d mysql` (add `redis` if you want to try chat across two API processes).
 3. Install packages: `npm install`
 4. Generate the Prisma client: `npm run db:generate`
 5. Create the tables: `npm run db:migrate`
@@ -43,222 +54,221 @@ After pulling new changes, run:
 
 ```
 npm install
+npm run db:generate
 npm run db:migrate --workspace @monkpa/api
 npm run db:seed --workspace @monkpa/api
 ```
 
-`npm install` matters after these updates: the admin page uses the `qrcode` package for the authenticator QR code, and the API uses `web-push` and `nodemailer` for notifications.
+`npm install` matters after this update: the API now uses `socket.io`, `@socket.io/redis-adapter` and `redis` (chat), and the web app uses `socket.io-client`.
 
-The seed is safe to run again: it adds what is missing and leaves your own data alone. Recent migrations add rent-or-sale on listings, availability confirmation (`ConfirmToken`, `AvailabilityRequest`), feedback, the source of each community, badge requests (`VerificationEvent`, `VerificationFile`, new columns on `Verification`), a FULLTEXT index on listing titles and descriptions, `ExchangeRate`, listing views (`ListingView`), field agents (`AgentCommunity`, `ListingConsent`, `SiteVisit`), reports and users admin (`ModerationAction`, `Appeal`, decision columns on `User`, `Report` and `ModerationCase`), notifications (`Notification`, `PushSubscription`, email choices on `Profile`), and staff two-step sign-in (`StaffRecoveryCode`, new columns on `User` and `Session`) with triggers that stop any change to `AuditLog`.
+The seed is safe to run again: it adds what is missing and leaves your data alone. The newest migrations add:
+
+| Migration | Tables |
+|---|---|
+| `20261223090000_chat` | `Conversation`, `Message`, `MessageReport`; contact kind `message` |
+| `20261224090000_reviews` | `Review` |
+| `20261225090000_payments` | `Payment`, `LedgerEntry` (append-only, protected by triggers), `ListingPaidPeriod` |
+| `20261226090000_booking` | `Booking` |
+| `20261227090000_promotions_agents` | `Promotion`, `PropertyAgent` |
+| `20261228090000_disputes_bulk` | `Dispute`, `DisputeMessage`, `BulkBatch`; role `bulk_uploader` |
+
+These tables stay empty while their switches are off.
 
 ## Demo data and accounts
-- **Sample listings:** three rooms in Red Light, Duport Road South and King Gray-ELWA (one Verified, one MonKpa Certified). They are seeded only outside production.
-- **Sample photos:** each sample listing gets four drawn photos (room, outside, bathroom, compound) from `apps/api/prisma/data/sample-photos/`, each labelled "Sample photo" so nobody mistakes them for a real place. They are copied into `apps/api/uploads` when `MEDIA_MODE=local` (the development default). To redraw them: `pip install cairocffi pillow`, then `python apps/api/prisma/data/sample-photos/generate.py`.
-- **Signing in:** open `/sign-in` and enter any Liberian number (for example `0770 123 456`). With `OTP_MODE=console` the 6-digit code is printed in the API terminal (`[otp] sms code for +231770123456: 123456`). No SMS is sent.
-- **Admin:** set `SUPER_ADMIN_PHONE` in `.env` (for example `0770123456`), run `npm run db:seed`, then sign in with that number and open `/admin`. The first visit asks you to set up an authenticator app (see Admin security below).
-- **API testing with curl or Postman:** with `NODE_ENV=development` and `AUTH_DEV_USER_HEADER=true`, protected routes accept `X-Dev-User-Id: <user id>`. The seed prints a demo lister id and a demo super admin id.
+- **Sample listings:** three rooms in Red Light, Duport Road South and King Gray-ELWA (one Verified, one MonKpa Certified), seeded only outside production. Each has four drawn photos labelled "Sample photo".
+- **Signing in:** open `/sign-in` and enter any Liberian number (for example `0770 123 456`). With `OTP_MODE=console` the 6-digit code is printed in the API terminal. No SMS is sent.
+- **Admin:** sign in with `SUPER_ADMIN_PHONE` and open `/admin`. The first visit sets up an authenticator app.
+- **API testing with curl or Postman:** with `NODE_ENV=development` and `AUTH_DEV_USER_HEADER=true`, protected routes accept `X-Dev-User-Id: <user id>`. The seed prints a demo lister id and the super admin id.
+- **Trying a switched-off feature:** in `/admin` → Settings & Audit, switch it on (you need a reason and an authenticator code). With `PAYMENT_PROVIDER=test`, payment screens show **Approve on phone (test)** so you can finish a payment without money.
 
 ## What is built
-Phase 1 requirements from the specification:
 
 | Requirement | Status |
 |---|---|
-| REQ-AUTH-001 Phone sign-in with SMS codes | Built (codes printed in development; Orange SMS with `OTP_MODE=sms`) |
-| REQ-LOC-001 Gazetteer: counties, districts, communities, local spellings | Built |
-| REQ-PIL-001 Montserrado pilot | Built |
-| REQ-LOC-002 Listers add a missing community; staff review | Built |
-| REQ-CAT-001 Categories with their own form fields | Built |
-| REQ-LST-001 Create, edit and submit a listing | Built |
-| REQ-MED-001 Photos and video (Cloudinary), duplicate and AI-photo checks | Built |
-| REQ-MOD-001 Review before publishing | Built |
-| REQ-AVL-001 Availability confirmation, ranking drop, hide and expiry | Built (reminders by push and email; the last one also by SMS) |
+| REQ-AUTH-001 Phone sign-in with SMS codes | Built |
+| REQ-LOC-001 Gazetteer, REQ-PIL-001 Montserrado pilot, REQ-LOC-002 lister-added communities | Built |
+| REQ-CAT-001 Categories with their own fields | Built (land, school, park and event centre exist, switched off) |
+| REQ-LST-001, MED-001, MOD-001 Posting, photos and video, review before publishing | Built |
+| REQ-AVL-001 Availability confirmation and expiry | Built |
 | REQ-CON-001 Contact reveal, Call and WhatsApp | Built |
-| REQ-RPT-001 Reports; scam reports hide the listing | Built |
-| Field agents: list for owners with consent, owner SMS confirmation, site visits, assigned communities | Built |
-| Admin console: reports and cases, users, appeals | Built: claim a case, dismiss, hold, remove or warn with a reason; reporters hear the outcome; search users by phone; restrict or suspend with a reason; appeals within 14 days |
+| REQ-RPT-001 Reports | Built |
 | REQ-FAV-001 Saved listings and contact history | Built |
-| REQ-FDB-001 Feedback and suggestions | Built |
-| REQ-VER-001 Verified and Certified badges | Built: request with proof and call time, super admin review, expiry and proof deletion |
-| REQ-SRCH-001 Search, filters, sort | Built: FULLTEXT keyword search, ranking, cursor paging |
-| REQ-ADM-001 System Settings, feature switches, audit log screen | Built: authenticator two-step sign-in for staff, settings and switches, audit log viewer, audit rows protected by the database |
-| REQ-CUR-001 USD/LRD rate | Built: admin rate with source and date, "≈" prices, a warning when the rate is older than 7 days, a converted hint on the listing form |
-| REQ-NOT-001 Notifications (push, email, SMS) | Built: queue with retries, quiet hours, SMS cap, Orange SMS, SMTP email, web push |
-| REQ-DASH-001 Lister dashboard | Built: views once per person a day (bots excluded), reveals, call and WhatsApp taps, leads, saves, what needs attention, per-listing analytics |
-| REQ-SEO-001 Shareable listing pages | Built: stable address `/l/{county}/{community}/{slug}-{id}`, WhatsApp and Open Graph preview (title, price, community, badge, first photo), no phone numbers in the page |
+| REQ-FDB-001 Feedback | Built |
+| REQ-VER-001 Verified and Certified badges | Built |
+| REQ-SRCH-001 Search, filters, sort | Built |
+| REQ-ADM-001 Settings, switches, audit log, staff two-step sign-in | Built |
+| REQ-CUR-001 USD/LRD rate | Built |
+| REQ-NOT-001 Push, email and SMS notifications | Built |
+| REQ-DASH-001 Lister dashboard | Built |
+| REQ-SEO-001 Shareable listing pages | Built |
+| Admin console: reports and cases, users and appeals, field agents, locations and categories | Built |
+| In-app chat (`feature.messaging`) | Built, off |
+| Reviews and ratings (`feature.reviews`) | Built, off |
+| Pay-to-post (`feature.paid_listings`) and payments (`feature.payments`) | Built with a test provider, off |
+| Hotel and guest-house booking (`feature.booking`) | Built, off |
+| Promotions (`feature.promotions`) | Built, off |
+| Agent portal (`feature.agent_portal`) | Built, off |
+| AI search (`feature.ai_search`) | Built (parser in the API, no outside service), off |
+| Offline cache (`feature.offline_cache`) | Built, off |
+| Dispute resolution centre (`feature.disputes`) | Built, off |
+| Bulk upload (`feature.bulk_upload`) | Built, off |
 
-Screens: home, search with type-aware filters and a map on tap, location picker, listing page, sign in, saved listings, contact history, account, Safety Centre, badge guide, the seven-step posting form, My listings, confirm link, feedback and the admin review console. Phones keep the mockup design with a bottom tab bar; tablets and desktops have their own layouts (top navigation, filter sidebar, two-column listing page). Low-data mode hides photos and is remembered.
+Phones keep the mockup design with a bottom tab bar; tablets and desktops have their own layouts. Low-data mode hides photos and is remembered.
 
-## Feature notes
+## Launch features
 
 ### Sign-in (REQ-AUTH-001)
 - Codes: 6 digits, 5 minutes, single use, stored only as HMAC hashes. 5 codes per number per hour and 10 per day, 30 seconds between sends; 5 wrong codes lock the number for 15 minutes.
 - Sessions: a 15-minute access token and a 30-day refresh token in httpOnly, SameSite=Lax cookies (Secure in production). Reusing an old refresh token ends every session from that sign-in.
-- Every POST, PATCH and DELETE from the browser sends `X-CSRF-Token` (from `GET /api/v1/auth/csrf`) and must come from `WEB_ORIGIN`.
-- Production refuses to start without real `JWT_SECRET` and `OTP_SECRET` values, or with `OTP_MODE=console`.
+- Every POST, PATCH and DELETE from the browser sends `X-CSRF-Token` and must come from `WEB_ORIGIN`.
+- Production refuses to start without real `JWT_SECRET` and `OTP_SECRET`, or with `OTP_MODE=console`.
 
 ### Locations and the Montserrado pilot
-- All 15 counties and 139 districts are loaded. Montserrado's districts hold the towns and communities from the National Elections Commission's 2023 list of voter registration centres (`apps/api/prisma/data/montserrado.ts`): Greater Monrovia 173, Careysburg 24, Todee 26, St. Paul River 55. Commonwealth has none, because NEC lists no places under it. Other counties have their main towns (`apps/api/prisma/data/towns.ts`); River Gee has none yet.
-- Local spellings and the city, township or clan are stored as aliases, so "Redlight" finds Red Light and "Brewerville" finds every Brewerville community.
-- During the pilot (`launch.pilot_county` = `Montserrado`), listings and new communities in other counties are refused with `422 location.outside_pilot`. The posting form fixes the county, and the location picker offers only Montserrado. Set the setting to an empty value to open every county.
-- In the posting form the community is a search box. A lister can add a missing community; it joins the list at once, marked "Added by a lister", and staff keep it, fix the spelling, merge it into an existing community or remove it on **Locations & Categories** in the admin area. Each lister can add 5 a day.
-- Map pins must fall inside the chosen county (`422 location.pin_outside_county`). Room and house pins are shown within about 200 m; hotels and restaurants show exact pins.
-
-### Locations & Categories (admin console)
-- **Categories** (changes by the super admin; admins can look):
-  - Switch a category on or off; switched-off ones can't be chosen for new listings.
-  - Rename a category, set its order, and set its freshness days (confirmation due, hidden from search, expired; each must be later than the one before).
-  - Land is ready to switch on. School, Park and Event centre have no form fields yet, so they stay off until their fields are added in `apps/api/src/modules/listings/fields.ts`, as the spec asks.
-  - The main room category can't be switched off. Switching a category off leaves its live listings up until they expire.
-  - New freshness days apply from each listing's next confirmation. Hiding uses the new hide days at once.
-  - Re-running the seed refreshes only the field lists. Names, order, days and on/off stay as you set them.
-- **Locations:**
-  - Browse a county's districts and communities, with how many live listings and field agents each has.
-  - Add districts and communities, rename them, and edit their other spellings. Search uses the spellings straight away.
-  - **Merge** a duplicate community into the right one: its listings and field-agent assignments move, and its name becomes one of the other's spellings.
-  - A community nobody uses can be deleted from its Edit form.
-- The review of communities added by listers is on the same screen. Every change is in the audit log.
+- All 15 counties and 139 districts are loaded. Montserrado holds the communities from the National Elections Commission's 2023 list of voter registration centres (`apps/api/prisma/data/montserrado.ts`); other counties have their main towns.
+- Local spellings and the city, township or clan are stored as aliases, so "Redlight" finds Red Light.
+- During the pilot (`launch.pilot_county` = `Montserrado`) listings elsewhere are refused with `422 location.outside_pilot`. Empty the setting to open every county.
+- A lister can add a missing community (5 a day); staff keep, rename, merge or remove it on **Locations & Categories**.
+- Map pins must fall inside the chosen county. Room and house pins are shown within about 200 m; hotels and restaurants show exact pins.
 
 ### Posting and review (REQ-CAT-001, LST-001, MED-001, MOD-001)
-- The posting form at `/create-listing` has seven steps: type, details and price, location, 3 to 5 photos, contact, preview, submitted. Only the fields for the chosen type are shown, and the price follows the type: rent per month or year, a one-time sale price, per night for hotels, or a typical meal price.
-- Photos are shrunk on the phone to 1,600 px, which also removes GPS data. A photo that matches another account's live listing, or scam wording such as "viewing fee", flags the listing for the reviewer.
-- **AI-generated photos:** before shrinking, the phone reads the original file's labels and refuses photos marked as made or edited with AI (Content Credentials or IPTC source type, a generator's name such as DALL·E, Midjourney, Stable Diffusion or Adobe Firefly, or Stable Diffusion and ComfyUI settings in PNG files). The server repeats the check on any file it receives (`422 media.ai_generated`). Unlabelled AI images, screenshots and images sent through WhatsApp are not caught; reviewers can reject them with the reason "Photos are AI-generated or edited with AI". The check is in `apps/api/src/modules/media/aiMarks.ts`, with an identical copy in `apps/web/src/ui/aiMarks.ts`.
-- Reviewers use `/admin` (super admin, admin or moderator). Every decision needs a reason and writes the status history and an audit row together. Over the daily cap (50) new listings wait as "In line for review".
-- Owners manage listings at `/my-listings`: edit, confirm still available, close (rented, sold, withdrawn) and delete. Changing the price, place or photos of a live listing sends it back to review.
+- The posting form at `/create-listing` has seven steps. Only the fields for the chosen type are shown, and the price follows the type: rent per month or year, one-time sale, per night, or a typical meal price.
+- Photos are shrunk on the phone to 1,600 px, which also removes GPS data. A photo matching another account's listing, or scam wording such as "viewing fee", flags the listing for the reviewer. Photos labelled as AI-made or AI-edited are refused (`422 media.ai_generated`).
+- Every listing is reviewed in `/admin` before it shows. Over the daily cap (50) new listings wait as "In line for review".
+- Owners manage listings at `/my-listings`. Changing the price, place or photos of a live listing sends it back to review.
 
 ### Keeping listings current (REQ-AVL-001)
-- An hourly job moves each listing by how long ago the owner last confirmed it. Rooms and housing for rent: "Not recently confirmed" after 14 days, hidden from search after 21, expired after 45. For sale: 30, 45 and 90 days. Hotels: 30, 60 and 120. Restaurants: 90, 120 and 365.
-- A stale listing's owner gets a one-tap link (`/confirm/{token}`): still free, rented or sold, or edit, with no sign-in. The link works once and lasts 72 hours.
-- Seekers can ask the owner if a listing is still free (once a day per listing). Two "Already rented" reports from different people within 72 hours mark the listing "Not recently confirmed".
-- Reminders go by push and email. Only the last reminder, two days before the listing leaves search, also goes by SMS (see Notifications). The super admin can run the job at once with `POST /api/v1/admin/jobs/freshness`.
-
-### Lister dashboard (REQ-DASH-001)
-- **`/dashboard`** (from Account or My listings) shows the last 30 days:
-  - your listings by status, plus views, phone reveals, call taps, WhatsApp taps, people who reached out, and saves;
-  - **what needs attention:** a confirmation due soon or overdue, with a one-tap "Confirm still available", a badge request waiting for proof, and a listing that needs changes, with the reason;
-  - your recent listings, each with its own figures.
-- **`/my-listings/{id}/analytics`** (the "Views and contact taps" link on a live listing) shows one listing for the last 7 or 30 days, day by day.
-- **Views** are counted once per person per day. "Person" means the signed-in account, or a random visitor cookie for guests; only a hash of either is stored. The listing page reports the view after it opens, so link previews and crawlers that do not run the page are never counted. Known bots, scripts, headless browsers and the owner's own views are ignored as well.
-- Call taps and WhatsApp taps are labelled as taps: they count seekers opening the contact, not completed conversations, as the spec asks.
-
-### Shareable listing pages (REQ-SEO-001)
-- Every live listing has a stable address, `/l/{county}/{community}/{slug}-{id}`, for example `/l/montserrado/red-light/spacious-single-room-in-paynesville-<id>`. The Share button on the listing page hands out this address (the phone's share sheet, or a copied link on a computer).
-- Only the ID at the end finds the listing. If the title or place changes, or someone types `/l/{id}`, the old address redirects (301) to the current one, so links already shared keep working.
-- When the link is pasted into WhatsApp or Facebook, the preview shows the first photo, the title, the price, the community and a "Verified ✓" or "MonKpa Certified ✓" badge, but only while that badge is current. Cloudinary photos are sent as 1200 × 630 JPEG.
-- The page is the web app's own `index.html` with those tags added by the API (`apps/api/src/modules/share`), so people get the normal app and preview fetchers get the tags without running JavaScript. Phone numbers are never written into it: the text is cleaned of numbers and links again before it goes in, and the owner's number still comes only from the signed-in reveal.
-- A listing that is not confirmed for a while still opens but asks search engines not to list it. A closed, rejected, pending or removed listing answers 404 with no preview. Opening the page counts no view; the app counts the view after it starts.
-- **Hosting:** the web host must send `/l/*` to the API (same path). `npm run dev` already does this through Vite. In production add one rewrite rule, for example nginx `location /l/ { proxy_pass https://api.your-domain/l/; }`, or the equivalent rewrite in Netlify, Vercel or Cloudflare. The API reads the app's `index.html` from `WEB_INDEX_FILE` (the built `apps/web/dist/index.html`) when that is set, and otherwise fetches it from `WEB_ORIGIN`.
-
-### Notifications (REQ-NOT-001)
-- **Push and email first.** People turn on notifications for a phone or computer, and can add an email, in **Account → Notifications**. They are told about reminders to confirm a listing, review results, badge decisions and staff sign-ins.
-- **SMS only for sign-in codes and the last reminder** before a listing leaves search (two days before it is hidden). Each person gets at most 5 texts a day (`sms.daily_cap_per_user`); sign-in codes are not counted. Someone with no push and no email gets the last reminder by SMS and sees everything else in the app.
-- **Quiet hours** 22:00–06:00 Liberia time hold every message except sign-in codes until 06:00 (`notify.quiet_hours`).
-- **Retries:** each message is a row in a send queue. A provider error is retried after 1 minute, then after 5 minutes. After 3 failed attempts the message is marked failed, logged, and shown in the admin **Messages** box, where it can be sent again. A browser that unsubscribed is removed rather than retried.
-- **Providers**, set in `.env`:
-  - SMS: `SMS_PROVIDER=orange` with your Orange Developer "SMS Liberia" keys (`ORANGE_CLIENT_ID`, `ORANGE_CLIENT_SECRET`, `ORANGE_SENDER_NUMBER`). Set `OTP_MODE=sms` to send sign-in codes the same way.
-  - Email: `EMAIL_PROVIDER=smtp` with any SMTP service (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`).
-  - Push: run `npm run push:keys --workspace @monkpa/api` once and put the two keys in `.env`. Push needs HTTPS in production (localhost works for testing). On iPhone it works after "Add to Home Screen".
-  - Until these are set, everything is printed in the API terminal (`[sms]`, `[email]`, `[push]`).
-
-### Admin security, settings and audit (REQ-ADM-001)
-- **Two-step sign-in for staff.** After signing in with their phone, anyone with a staff role (super admin, admin, moderator, field agent) needs a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). On the first visit `/admin` shows a QR code. You scan it, type the 6-digit code, and save ten one-time recovery codes. After that, admin stays open on that device for 8 hours, then asks for the code again. Five wrong codes lock the check for 15 minutes. Each staff sign-in is written to the audit log, and an alert goes to the staff member by push and email.
-- **Lost phone:** use a recovery code on the code screen. If those are gone too, someone with server access runs `npm run mfa:reset --workspace @monkpa/api -- 0770123456`, and the next visit asks for setup again. The reset is audited.
-- Authenticator secrets are encrypted in the database (AES-256-GCM, key from `MFA_ENCRYPTION_KEY`, or derived from `JWT_SECRET` when that is empty). Keep the key stable.
-- **Settings & Audit** (super admin): every System Setting and feature switch in groups, with its default and who changed it last. A change takes effect at once and needs a reason plus a fresh code from the app. The old value, new value, person, reason and address go to the audit log. `admin.mfa_required` is shown but cannot be switched off from the screen.
-- **Feature switches:** everything outside the free launch (chat, payments, booking, reviews, disputes, promotions and more) is off. While a switch is off, its API paths (for example `/api/v1/conversations`) answer 404 like any unknown path, and `GET /api/v1/config` does not name it, so no screen shows it.
-- **Audit log:** newest first, filtered by person (phone or name), kind of action, listing/user/setting id and dates. Click a row for the full before/after. Rows cannot be changed or deleted: database triggers refuse it for every user. For production database users see `docs/ops/database-users.sql`.
-- With `X-Dev-User-Id` (development only, never in production) the two-step check is skipped, so API testing with curl keeps working.
+- An hourly job moves each listing by how long ago the owner confirmed it. Rooms and housing for rent: "Not recently confirmed" after 14 days, hidden after 21, expired after 45. For sale: 30, 45, 90. Hotels: 30, 60, 120. Restaurants: 90, 120, 365. The super admin can change the days per category.
+- Owners get a one-tap link (`/confirm/{token}`, once, 72 hours). Seekers can ask "still available?" once a day per listing; two "already rented" reports in 72 hours mark it not recently confirmed.
 
 ### Search (REQ-SRCH-001) and the USD/LRD rate (REQ-CUR-001)
-- Search shows only live listings (active, or not recently confirmed but still inside the window). Pending, rejected, expired, closed and draft listings never appear.
-- Keywords (up to 100 characters) use MySQL FULLTEXT in natural-language mode on the title and description. Partial words ("Paynes") and community names or local spellings ("room in Redlight") also match.
-- **Most relevant** adds up five parts: how well the words match (0–40), how recently the owner confirmed (0–25), the badge (Certified 15, Verified 10), how complete the listing is (photos, video, description, community: 0–10), and a place named in the words (that community 25, its district 10). Paying never changes the rank. The rules are in `apps/api/src/modules/search/ranking.ts`.
-- Results come 20 at a time (50 at most) with a cursor: `GET /api/v1/listings?…&cursor=…` returns `{ data, nextCursor, hasMore, total }`. The next page continues exactly after the last result, so a new listing never repeats or skips one. "Show more" on the search page uses it.
-- Search ranks every match in memory, which is fine for the pilot (up to 5,000 matches). With about 1,100 listings, 95% of searches for "room" in Red Light under $30 finished within 40 ms (the spec allows 400 ms). A database-side ranking can replace this when listings grow.
-- **USD/LRD rate:** the super admin sets today's rate on `/admin` ("USD/LRD reference rate"; it needs a source and earlier rates are kept). After that, a price filter in dollars also finds listings priced in Liberian dollars, converted with that rate and marked "≈" (L$4,500 shows "≈ $24"), and the other way round. The listing page shows the converted price too. With no rate set, a price filter only finds listings in its own currency.
-- When no rate has been set in the last 7 days, the admin overview shows a warning with a button to the rate box. On the listing form, a hint under the price shows it in the other currency ("≈ L$5,700 at MonKpa's rate"); the price is still saved exactly as typed, in the currency chosen (no silent conversion).
+- Only live listings show. Keywords use MySQL FULLTEXT on title and description; partial words and community names or spellings also match.
+- **Most relevant** adds five parts: words (0–40), recent confirmation (0–25), badge (Certified 15, Verified 10), completeness (0–10) and a place named in the words (25 for that community, 10 for its district). See `apps/api/src/modules/search/ranking.ts`. When pay-to-post is on, listings with a paid period come first and say "Paid listing"; the badge never changes.
+- Results come 20 at a time with a cursor (`GET /api/v1/listings?...&cursor=...`).
+- The super admin sets the USD/LRD rate with a source. Price filters then find listings in both currencies, the other one marked "≈". A warning shows when the rate is older than 7 days.
+
+### Contact, saved listings, reports and feedback
+- `POST /api/v1/listings/{id}/contact-reveal` (signed in) returns the owner's number with Call and WhatsApp links: 30 an hour, 100 a day. The number is never in the public page.
+- Saved listings and contact history are under Account. A scam report hides the listing until staff decide.
+- Anyone can send feedback from `/feedback` (5 an hour per address).
 
 ### Verified and Certified badges (REQ-VER-001)
-- A lister opens **Get the Verified badge** on a live listing in `/my-listings`. The listing needs 3 to 5 photos and a walkthrough video. The lister picks the proof they have (lease, receipt, LEC or water bill, caretaker letter, or a letter from the community leader), adds photos or a PDF of it (10 MB each, up to 5), and picks a two-hour call window. There are morning and afternoon windows, Monday to Saturday, over the next three working days, with `verification.calls_per_day` shared between them.
-- The super admin works the queue under **Review & Verify** in `/admin`, with the earliest call first. **Start call** opens a checklist: photos match, video matches, call completed, proof accepted. From there the super admin can approve **Verified** (60 days), approve **MonKpa Certified** (90 days, which needs the site-visit GPS within 50 m of the pin), ask for more proof, or reject. Approving without proof returns `422 needs_info`.
-- A live badge can be removed at once for fraud. The reason and a note are required, and the lister is told they can appeal within 14 days. Every step is written to the request's timeline and the audit log. The lister is told about each decision by push and email.
-- **Ownership proof is private.** In production it goes to a private Cloudinary folder (`CLOUDINARY_PROOF_FOLDER`, "authenticated" uploads). In development it is saved in `apps/api/private-uploads`, which the API never serves as `/media`. Only the super admin can open a file, through a link that works for 5 minutes, and each view is logged (`verification.proof_viewed`). Files are deleted 90 days after the decision unless the listing has an open moderation case.
-- An hourly job ends badges on their expiry date. The listing stays live without the badge, and the public page already hides an expired badge before the job runs. The same job deletes old proof files. The super admin can run it at once with `POST /api/v1/admin/jobs/verifications`.
-- The public listing shows "Verified by MonKpa (call), 11 Dec 2026" or "MonKpa Certified (site visit), …", with the end date and what was checked. Changing the price, place or photos of a verified listing suspends the badge until the listing is approved again.
+- On a live listing with 3 to 5 photos and a walkthrough video, the lister sends ownership proof (photos or PDF) and picks a call window. The super admin calls, checks a list and approves **Verified** (60 days) or **MonKpa Certified** (90 days, needs a field visit within 50 m of the pin), asks for more, or rejects.
+- Proof is private: a private Cloudinary folder in production, `apps/api/private-uploads` in development. Only the super admin opens it, through 5-minute links, and each view is logged. Files are deleted 90 days after the decision.
 
-### Contact, saved listings and reports
-- `POST /api/v1/listings/{id}/contact-reveal` (signed in) returns the owner's number with Call and WhatsApp links: 30 numbers an hour and 100 a day. The number is never in the public listing.
-- Saved listings: `GET /api/v1/favorites`, `PUT` and `DELETE /api/v1/favorites/{listingId}`. Contact history: `GET /api/v1/users/me/contacts`.
-- Reports: `POST /api/v1/reports`. A scam report hides the listing until the super admin decides.
+### Notifications (REQ-NOT-001)
+- Push and email first; SMS only for sign-in codes and the last reminder before a listing leaves search. At most 5 texts a person a day (`sms.daily_cap_per_user`). Quiet hours 22:00–06:00 hold everything except sign-in codes.
+- Every message is a queue row, retried after 1 and 5 minutes; failures show in the admin **Messages** box. Until providers are set, messages print in the API terminal.
 
-### Field agents
-- **Giving the role:** the super admin opens a person in **Users & Appeals** and taps **Give role** for field agent, moderator or admin. That is how the team grows, with no code change. Every staff role needs the authenticator app.
-- **Assigning communities:** in **Field agents** (super admin and admins), assign each agent's communities. An agent lists rooms and records visits only there. The same screen shows each agent's figures and the listings they made for owners, with whether each owner confirmed.
-- **Listing for an owner:**
-  1. A field agent fills in the listing as usual (at least 3 photos).
-  2. At the last step they choose **For an owner I am helping**, enter the owner's number and name and how the owner agreed, then tick that the owner agreed.
-  3. The listing becomes the owner's, and an account is made for their number if they have none.
-  4. The owner gets an SMS link (`/owner-confirm/…`, valid 7 days). It shows the listing and the agent's name, with **Yes, list it** or **No**.
-- **Approval waits for the owner.** Approval waits until the owner taps Yes, and the review queue shows "Waiting for the owner" or "Owner confirmed". If the owner says no, the listing is withdrawn.
-- **Re-sending the link:** the agent can send the link again once an hour, up to 5 times. Calls and WhatsApp messages from seekers go to the owner's number, never the agent's.
-- **Site visits:** in **Field work**, the agent picks a listing in their communities and taps **Use my position** at the door. They record whether the room matches the photos, and the visit is saved with its distance from the pin. The super admin sees these visits on the badge review and can use one for MonKpa Certified (within 50 m).
+### Lister dashboard (REQ-DASH-001)
+- `/dashboard` shows the last 30 days: listings by status, views (once per person a day, bots excluded), phone reveals, call and WhatsApp taps, people who reached out, saves, and what needs attention. `/my-listings/{id}/analytics` shows one listing day by day.
 
-### Reports, users and appeals (admin console)
-- **Reports & Cases** (super admin, admins and moderators): every report opens or joins its listing's case. Scam cases are due the same day and the rest within 24 hours, and the list shows which are overdue. **Claim** a case to work on it for 30 minutes, so two people don't act on it at once. Then choose:
-  - **Dismiss:** the report is not upheld, and a held listing goes back where it was.
-  - **Warn the owner:** the listing stays, and the owner is told what to correct.
-  - **Hold:** the listing leaves search while you check, and the case stays open.
-  - **Remove:** the listing is closed as removed, and the owner may appeal within 14 days.
-- Each action needs a reason code, and a note when the reason is "Other". It writes the case step, the listing's status history and an audit row together. Reporters are told the outcome by push or email, never SMS. Approving or removing a held listing from the review queue closes its case the same way.
-- **Users & Appeals** (super admin and admins): search by phone number in any usual spelling, or by name. A person's page shows their listings, reports against them and reports they made.
-- **Restrict:** the person can still sign in, browse, save and keep their listings current. They cannot post or edit listings, see owners' numbers, report, ask about availability, request badges or add communities.
-- **Suspend:** the person is signed out everywhere and their listings leave search. Restoring the account puts those listings back.
-- Staff accounts and your own account can't be changed here. Every decision needs a reason, and nothing is automatic.
-- **Appeals:** a restricted person, or an owner whose listing was removed, appeals from Account (My listings shows a notice). A suspended person sees the reason when they try to sign in and can appeal there for 30 minutes after proving their number. Decide an appeal with a note: accepting it restores the account or the listing, keeping the decision leaves it as it is. Either way the person is told.
+### Shareable listing pages (REQ-SEO-001)
+- Every live listing has a stable address, `/l/{county}/{community}/{slug}-{id}`; old addresses redirect (301). WhatsApp and Facebook previews show the first photo, title, price, community and a current badge, never a phone number.
+- **Hosting:** the web host must send `/l/*` to the API. `npm run dev` does this through Vite.
 
+## Features that start switched off
+Each feature has a switch in Settings & Audit. **While a switch is off, its API paths answer `404 not_found` like unknown paths, `GET /api/v1/config` does not name it, and no screen shows it.** Switched on, the screens appear at once. Every one has its own API and browser tests.
 
-### Feedback (REQ-FDB-001)
-- Anyone, signed in or not, can send an idea, a problem, praise or another note from `/feedback` (linked in the footer, home page and Account). Guests may leave a phone number or email for a reply.
-- Limits: 5 messages an hour per address or user, a hidden anti-bot field, and the address stored only as a keyed hash. Staff read and mark feedback in the admin page.
+### In-app chat (`feature.messaging`)
+- **Message the owner** on a listing starts a chat tied to that listing. `/messages` lists chats with unread counts; messages arrive live over Socket.IO (path `/api/v1/realtime`, signed in by the session cookie) and refresh every 20 seconds as a fallback.
+- MonKpa shows neither side's number; people may share their own in a message. Scam wording (such as a viewing fee) adds a warning and an automatic report. Either side can block. When the listing closes, the seeker can no longer write.
+- Limits: 60 messages an hour, 20 new chats a day. Reported messages go to **Reports & Cases** (decide within 12 hours). Chats are kept 24 months for disputes, then deleted by a daily job.
+- With more than one API instance set `REDIS_URL`.
+
+### Reviews and ratings (`feature.reviews`)
+- Only someone who contacted the owner (number reveal, call, WhatsApp or chat) at least 24 hours ago, and within 180 days, can rate a listing 1 to 5 with words. One review per listing; editable for 30 days. Names show as "Kebeh S."; contact details are removed.
+- Owners reply once. Anyone can report a review; moderators see the author's contact history as proof and keep or hide it.
+
+### Pay-to-post (`feature.paid_listings`)
+- Charging starts the day after **Free period ends** (`free_period.ends_at`), or at once if that is empty. Prices per period are settings: empty room US$2, apartment/house/shop/office US$5 (30 days), sale US$10 (60 days), hotel/guest house/restaurant/cook shop US$10.
+- Submitting a listing that has no paid period answers `402 payment.required`; the form opens `/my-listings/{id}/pay`. The lister enters an Orange Money or MTN MoMo number and approves on the phone; the page updates by itself and then sends the listing for review.
+- Paid listings come first in "Most relevant" with a "Paid listing" label. Verification stays free; paying never changes the badge.
+
+### Payments (`feature.payments`)
+- One adapter (`apps/api/src/modules/payments/providers.ts`) for every mobile-money provider: charge, check status, refund, and a signed callback at `POST /api/v1/payments/callback/{provider}`. `PAYMENT_PROVIDER=test` moves no money; Orange Money and MTN MoMo report "not connected" until merchant keys are added. Production refuses the test provider unless `PAYMENT_ALLOW_TEST=true` (staging only).
+- Every money movement is a row in `LedgerEntry`, which database triggers make append-only. A reconciliation job asks the provider about pending payments every 10 minutes and cancels those with no answer after 24 hours.
+- Finance (super admin, admin) see payments, ledger totals and refunds under **Settings & Audit → Payments**. People see theirs at **Account → Payments**.
+
+### Hotel and guest-house booking (`feature.booking`)
+- On a hotel or guest house, **Request to book** asks for dates (up to 60 nights, a year ahead) and guests. The owner accepts or declines within 24 hours; numbers are shared once accepted.
+- With payments on, accepting asks for a deposit (20% of the stay by default) paid within 24 hours straight to the owner's number; the booking is then confirmed. Without payments, accepting confirms it and the guest pays at the place.
+- The owner cancelling refunds the deposit; a guest cancelling 48 hours or more before check-in is refunded. Unanswered requests and unpaid deposits lapse automatically.
+
+### Promotions (`feature.promotions`)
+- A lister promotes a live listing for 7, 14 or 30 days: a **Featured** slot (2 per community at a time) or a **Sponsored** banner line (checked by a moderator first; rejected banners are refunded).
+- Only communities with at least 20 confirmed listings take promotions. Promotions show in a labelled strip above search results when a community is chosen and **never change the order of results or any badge**. Views and opens are counted for the lister.
+
+### Agent portal (`feature.agent_portal`)
+- Property agents apply at `/agent-portal` with business name, licence and office. Admins check and approve under **Users & Appeals**.
+- Approved agents may keep up to 200 listings live (`agent.listing_cap`) and get a lead dashboard: people interested, views, saves, numbers seen, calls, WhatsApp, chats, availability questions and booking requests per listing, for 7, 30 or 90 days, with CSV export. Seekers show as stable labels ("Seeker 4F2A"), never numbers.
+
+### AI search (`feature.ai_search`)
+- An **Ask** box on search turns "2 bedroom in Sinkor under $200" into the ordinary filters (type, bedrooms, price and currency, rent or sale, water, power, fence, kitchen, bathroom, furnished, verified, community or district). It runs in the API (`apps/api/src/modules/ask/parser.ts`) with no outside service.
+- The filters are shown back as chips, words not understood are listed, and results are always the normal search over real listings. Sample questions are in `parser.test.ts`.
+
+### Offline cache (`feature.offline_cache`)
+- The service worker keeps the app, the last 20 searches and the last 50 listings opened, newest first, and shows them with a "You are offline" banner when the phone has no connection. Online, fresh data always wins. Switching it off deletes the cache.
+
+### Dispute resolution centre (`feature.disputes`)
+- From a confirmed or cancelled booking, or a completed payment, either side opens a dispute (within 30 days) with a reason and what they want. The other side answers within 72 hours; staff decide within 5 days under **Reports & Cases**: refund (through the provider), no refund, or settled between them. Every step is kept and audited.
+
+### Bulk upload (`feature.bulk_upload`)
+- For NGOs, government offices and school proprietors given the **Bulk uploader** role in Users & Appeals. At `/bulk` they download a CSV template for a category, check a file (up to 200 rows), and import good rows as drafts. Each draft still needs photos and the normal review. Rows name the county, district and community in words; a community with a known centre fills in the pin.
+
+## Admin console
+`/admin` needs a staff role and an authenticator app. Views:
+- **Overview & Queue:** figures, the review queue, feedback, messages, USD/LRD rate.
+- **Reports & Cases:** listing reports and cases; when switched on, reported chat messages, reported reviews, banners to check and disputes.
+- **Users & Appeals:** search people, restrict or suspend with a reason, appeals, give roles (field agent, moderator, admin, bulk uploader); when on, property-agent applications.
+- **Field work** and **Field agents:** site visits and listings made for owners.
+- **Locations & Categories:** places and their spellings, merges; categories, their order and freshness days.
+- **Review & Verify:** badge requests and calls.
+- **Settings & Audit:** every setting and switch (a reason and a fresh code to change), the audit log; when payments are on, the Payments list.
 
 ## Settings
-System Settings are rows in the `SystemSetting` table, written by the seed with these defaults (see `apps/api/src/settings.ts` for all of them):
+System Settings are rows in `SystemSetting`, written by the seed with defaults from `apps/api/src/settings.ts`. Main ones:
 
 | Key | Default | What it does |
 |---|---|---|
 | `launch.pilot_county` | Montserrado | Only county taking listings; empty opens all |
-| `listing.new_per_day_cap` | 50 | New listings reviewed per day; the rest wait in line |
-| `community.adds_per_day` | 5 | Communities one lister may add per day |
-| `feedback.per_ip_per_hour` | 5 | Feedback messages per address or user per hour |
+| `free_period.ends_at` | empty | Last free day (YYYY-MM-DD) before pay-to-post charges |
+| `listing.new_per_day_cap` | 50 | New listings reviewed per day |
+| `listing.per_lister_cap` | 3 | Live listings per lister |
 | `contact.reveal.*` | 30 an hour, 100 a day | Owner numbers one user may see |
 | `sms.daily_cap_per_user` | 5 | Texts per person per day (sign-in codes excluded) |
-| `notify.quiet_hours` | true | Hold messages 22:00–06:00 except sign-in codes |
-| `verification.calls_per_day` | 10 | Verification calls offered per day (split between the two windows) |
-| `verified.requires_video` | true | A walkthrough video is needed before asking for the badge |
-| `otp.*` | see file | Sign-in code limits |
+| `notify.quiet_hours` | true | Hold messages 22:00–06:00 |
+| `verification.calls_per_day` | 10 | Badge calls offered per day |
+| `chat.messages_per_hour`, `chat.new_conversations_per_day` | 60, 20 | Chat limits |
+| `pricing.room_usd_cents` … `pricing.business_usd_cents` | 200, 500, 1000, 1000 | Pay-to-post prices |
+| `booking.deposit_percent`, `booking.owner_answer_hours`, `booking.free_cancel_hours` | 20, 24, 48 | Booking rules |
+| `promotions.min_confirmed_listings`, `promotions.featured_slots` | 20, 2 | Promotion gate and slots |
+| `pricing.featured_week_usd_cents`, `pricing.banner_week_usd_cents` | 500, 1000 | Promotion prices per week |
+| `agent.listing_cap` | 200 | Live listings for an approved property agent |
+| `feature.*` | false | The eleven switches above |
 
-Environment variables are listed in `.env.example`. Important ones: `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `OTP_MODE`, `MEDIA_MODE` with the `CLOUDINARY_*` keys (including `CLOUDINARY_PROOF_FOLDER`), `WEB_ORIGIN`, `WEB_INDEX_FILE` (optional, for shareable pages), `API_PUBLIC_URL`, `SUPER_ADMIN_PHONE`, `JOBS_ENABLED`, `MFA_ENCRYPTION_KEY`, and for notifications `SMS_PROVIDER` with the `ORANGE_*` keys, `EMAIL_PROVIDER` with the `SMTP_*` keys, and `VAPID_*`.
+## Environment variables
+All are listed with comments in `.env.example`. Important ones: `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `MFA_ENCRYPTION_KEY`, `OTP_MODE`, `WEB_ORIGIN`, `API_PUBLIC_URL`, `WEB_INDEX_FILE`, `SUPER_ADMIN_PHONE`, `JOBS_ENABLED`, `TRUST_PROXY`, `COOKIE_DOMAIN`, `MEDIA_MODE` with `CLOUDINARY_*`, `SMS_PROVIDER` with `ORANGE_*`, `EMAIL_PROVIDER` with `SMTP_*`, `VAPID_*`, and for the later features `REDIS_URL`, `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET`, `PAYMENT_ALLOW_TEST`. The web app reads `VITE_API_URL` at build time.
+
+## Deployment
+Hosting on Railway (MySQL, optional Redis, the API and the web app) is planned and will be set up separately. The web host must send `/l/*` to the API for shareable listing pages, and `PAYMENT_PROVIDER=test` must not be used for real users.
 
 ## Tests
-- `npm test --workspace @monkpa/api` runs the unit tests (Node's built-in test runner): locations, sign-in, contact and reports, listings and media, freshness, AI-photo labels, badge rules (call windows, expiry, 50 m visit, signed proof links), search ranking and cursor paging, USD/LRD conversion, authenticator codes (RFC 6238 test values), secret encryption and setting checks, notification rules (channels, SMS cap, quiet hours, retries), view counting (bots, viewer hash, day series), shareable pages (addresses, redirects, preview tags, no phone numbers), case and account rules (due times, claims, phone search, appeal tokens), field-agent rules (owner link states, resend limits, community limits, SMS text), category rules (freshness day order, readiness).
-- The API end-to-end and browser checks used during development cover every requirement listed above at phone, tablet and desktop widths. They run against a scratch database and are not yet part of this repository.
+- `npm test --workspace @monkpa/api` runs the unit tests (Node's test runner): locations, sign-in, contact, listings and media, freshness, AI-photo labels, badge rules, ranking and paging, currency, authenticator codes and secrets, notifications, view counting, shareable pages, cases and accounts, field agents, categories, chat, reviews, payments, booking, promotions, agent portal, the AI-search parser (sample questions), disputes and CSV import.
+- During development every requirement and every switched-off feature was also checked end to end: API scripts for each module and browser runs at phone, tablet and desktop widths, each on a fresh database. These run against a scratch database and are not part of this repository yet.
 
 ## Project structure
-- `apps/web`: the React app (`src/pages` for screens, `src/ui` for shared parts, `src/api.ts` for API calls).
-- `apps/api`: the Express API (`src/modules/<area>` for routes and rules, `prisma/schema.prisma`, `prisma/migrations`, `prisma/seed.ts`, `prisma/data` for locations and sample photos).
-- `docs`: the specification, `api/openapi.yaml` and implementation notes.
+- `apps/web`: the React app (`src/pages` screens, `src/ui` shared parts, `src/api.ts` API calls, `public/sw.js` service worker).
+- `apps/api`: the Express API (`src/modules/<area>` routes and rules; `prisma/schema.prisma`, `prisma/migrations`, `prisma/seed.ts`, `prisma/data`).
+  - Later features live in `chat`, `reviews`, `payments`, `booking`, `promotions`, `portal`, `ask`, `disputes` and `bulk`; their switches and gates are in `admin/routes.ts` (`FEATURE_ROUTES`).
+- `docs`: the specification (v3.2), `api/openapi.yaml`, `implementation/UI-SPEC-ALIGNMENT.md`, `ops/database-users.sql`.
 - `design-reference`: the original mobile screen exports.
 
 The API base path is `/api/v1`. The only route outside it is the shareable listing page, `/l/...`.
 
-## Not production-ready yet
-Before a public launch, these still need doing and testing:
-- Orange SMS, SMTP email and web push keys set in production, and a test message through each;
-- production database users as in `docs/ops/database-users.sql`, and a nightly export of the audit log;
-- for badges in production: set up the private Cloudinary folder and check a proof link end to end;
-- Redis/BullMQ jobs instead of in-process timers, monitoring, backups and deployment hardening;
-- a review of the location data with local knowledge (for example the Commonwealth District and some St. Paul River spellings).
-
-No payments are processed. Features the specification switches off stay off.
-
-## Roadmap
-All P0 and P1 requirements are built, and so is every item of the spec's admin console: review queue, verification queue, reports and cases, users and appeals, field agents, locations and categories, exchange rate, settings and the audit log. What is left before launch is in "Not production-ready yet" above: hosting with the `/l/*` rewrite, Redis jobs, monitoring and backups. After launch come the features the spec keeps switched off (chat, pay-to-post, booking and others), each behind its own setting.
+## Before a public launch
+- Orange SMS, SMTP email and web push keys in production, and a test message through each.
+- Production database users as in `docs/ops/database-users.sql` (no UPDATE or DELETE on `AuditLog` or `LedgerEntry`), backups and a nightly audit-log export.
+- The private Cloudinary proof folder checked end to end.
+- Monitoring; Redis-backed jobs if more than one API instance runs the timers (`JOBS_ENABLED=false` on the others).
+- A review of the location data with local knowledge.
+- Before switching on a later feature, its gate in the spec: for example a signed merchant agreement and the live Orange Money / MTN MoMo adapter for payments, legal advice for deposits, and 300 sample questions for AI search.

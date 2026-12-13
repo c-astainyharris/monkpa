@@ -1,3 +1,4 @@
+import { OfflineBanner } from './ui/offline';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth';
@@ -25,6 +26,21 @@ const MyListingsPage = lazy(() =>
 );
 const FeedbackPage = lazy(() => import('./pages/Feedback').then((module) => ({ default: module.FeedbackPage })));
 const ConfirmPage = lazy(() => import('./pages/Confirm').then((module) => ({ default: module.ConfirmPage })));
+const MessagesPage = lazy(() => import('./pages/Messages').then((module) => ({ default: module.MessagesPage })));
+const NewChatPage = lazy(() => import('./pages/Messages').then((module) => ({ default: module.NewChatPage })));
+const ChatPage = lazy(() => import('./pages/Messages').then((module) => ({ default: module.ChatPage })));
+const PayListingPage = lazy(() => import('./pages/Payments').then((module) => ({ default: module.PayListingPage })));
+const MyPaymentsPage = lazy(() => import('./pages/Payments').then((module) => ({ default: module.MyPaymentsPage })));
+const BookPage = lazy(() => import('./pages/Bookings').then((module) => ({ default: module.BookPage })));
+const BookingsPage = lazy(() => import('./pages/Bookings').then((module) => ({ default: module.BookingsPage })));
+const BookingPage = lazy(() => import('./pages/Bookings').then((module) => ({ default: module.BookingPage })));
+const PromotePage = lazy(() => import('./pages/Promotions').then((module) => ({ default: module.PromotePage })));
+const MyPromotionsPage = lazy(() => import('./pages/Promotions').then((module) => ({ default: module.MyPromotionsPage })));
+const AgentPortalPage = lazy(() => import('./pages/AgentPortal').then((module) => ({ default: module.AgentPortalPage })));
+const DisputesPage = lazy(() => import('./pages/Disputes').then((module) => ({ default: module.DisputesPage })));
+const DisputePage = lazy(() => import('./pages/Disputes').then((module) => ({ default: module.DisputePage })));
+const OpenDisputePage = lazy(() => import('./pages/Disputes').then((module) => ({ default: module.OpenDisputePage })));
+const BulkPage = lazy(() => import('./pages/Bulk').then((module) => ({ default: module.BulkPage })));
 const OwnerConfirmPage = lazy(() => import('./pages/OwnerConfirm').then((module) => ({ default: module.OwnerConfirmPage })));
 const VerificationRequestPage = lazy(() => import('./pages/Verification').then((module) => ({ default: module.VerificationRequestPage })));
 const DashboardPage = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.DashboardPage })));
@@ -64,6 +80,7 @@ export default function App() {
     <AuthProvider>
       <AppState>
         <ScrollToTop />
+        <OfflineBanner />
         <Suspense fallback={<PageLoading />}>
           <PageFade>
             <Routes>
@@ -90,6 +107,22 @@ export default function App() {
             <Route path="/confirm/:token" element={<ConfirmPage />} />
             {/* Field agents: the owner confirms a listing made for them (SMS link). */}
             <Route path="/owner-confirm/:token" element={<OwnerConfirmPage />} />
+            {/* In-app chat (feature.messaging): the pages say "not available" while it is off. */}
+            <Route path="/messages" element={<MessagesPage />} />
+            <Route path="/messages/new" element={<NewChatPage />} />
+            <Route path="/messages/:id" element={<ChatPage />} />
+            <Route path="/my-listings/:id/pay" element={<PayListingPage />} />
+            <Route path="/account/payments" element={<MyPaymentsPage />} />
+            <Route path="/book/:listingId" element={<BookPage />} />
+            <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/bookings/:id" element={<BookingPage />} />
+            <Route path="/my-listings/:id/promote" element={<PromotePage />} />
+            <Route path="/promotions" element={<MyPromotionsPage />} />
+            <Route path="/agent-portal" element={<AgentPortalPage />} />
+            <Route path="/disputes" element={<DisputesPage />} />
+            <Route path="/disputes/new" element={<OpenDisputePage />} />
+            <Route path="/disputes/:id" element={<DisputePage />} />
+            <Route path="/bulk" element={<BulkPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

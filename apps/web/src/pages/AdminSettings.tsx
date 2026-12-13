@@ -6,7 +6,7 @@ import { useToast } from '../ui/state';
 
 const card = 'bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col';
 const field = 'min-h-[40px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-body text-body-md focus:border-light-primary focus:outline-none';
-const GROUP_ORDER = ['Features', 'Launch', 'Listings and review', 'Badges', 'Contact and limits', 'Sign-in', 'Security'];
+const GROUP_ORDER = ['Features', 'Launch', 'Pay-to-post', 'Listings and review', 'Badges', 'Contact and limits', 'Sign-in', 'Security'];
 
 /** REQ-ADM-001: System Settings and the audit log (super admin). */
 export function SettingsAuditSection() {

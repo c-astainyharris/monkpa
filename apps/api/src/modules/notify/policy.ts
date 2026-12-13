@@ -63,6 +63,84 @@ export const TEMPLATES: Record<string, Template> = {
     sms: false,
     render: (d) => ({ subject: 'The owner answered', text: d.text, url: d.url }),
   },
+  // In-app chat (feature.messaging): a new message. Never SMS.
+  'chat.message': {
+    sms: false,
+    render: (d) => ({ subject: 'New message on MonKpa', text: d.text, url: d.url }),
+  },
+  // Reviews (feature.reviews). Never SMS.
+  'review.new': {
+    sms: false,
+    render: (d) => ({ subject: 'New review of your listing', text: d.text, url: d.url }),
+  },
+  'review.reply': {
+    sms: false,
+    render: (d) => ({ subject: 'The owner replied to your review', text: d.text, url: d.url }),
+  },
+  // Payments (pay-to-post, deposits, promotions). The provider sends its own SMS receipt.
+  'payment.succeeded': {
+    sms: false,
+    render: (d) => ({ subject: 'Payment received', text: d.text, url: d.url }),
+  },
+  'payment.failed': {
+    sms: false,
+    render: (d) => ({ subject: 'Payment did not go through', text: d.text, url: d.url }),
+  },
+  'payment.refunded': {
+    sms: false,
+    render: (d) => ({ subject: 'Payment refunded', text: d.text, url: d.url }),
+  },
+  // Booking (feature.booking). Never SMS.
+  'booking.requested': {
+    sms: false,
+    render: (d) => ({ subject: 'New booking request', text: d.text, url: d.url }),
+  },
+  'booking.accepted': {
+    sms: false,
+    render: (d) => ({ subject: 'Booking accepted: pay the deposit', text: d.text, url: d.url }),
+  },
+  'booking.confirmed': {
+    sms: false,
+    render: (d) => ({ subject: 'Booking confirmed', text: d.text, url: d.url }),
+  },
+  'booking.declined': {
+    sms: false,
+    render: (d) => ({ subject: 'Booking not accepted', text: d.text, url: d.url }),
+  },
+  'booking.cancelled': {
+    sms: false,
+    render: (d) => ({ subject: 'Booking cancelled', text: d.text, url: d.url }),
+  },
+  'booking.expired': {
+    sms: false,
+    render: (d) => ({ subject: 'Booking lapsed', text: d.text, url: d.url }),
+  },
+  // Promotions and the agent portal. Never SMS.
+  'promotion.live': {
+    sms: false,
+    render: (d) => ({ subject: 'Your banner is live', text: d.text, url: d.url }),
+  },
+  'promotion.rejected': {
+    sms: false,
+    render: (d) => ({ subject: 'Banner not approved', text: d.text, url: d.url }),
+  },
+  'portal.decision': {
+    sms: false,
+    render: (d) => ({ subject: 'Agent application', text: d.text, url: d.url }),
+  },
+  // Disputes (feature.disputes). Never SMS.
+  'dispute.opened': {
+    sms: false,
+    render: (d) => ({ subject: 'A dispute was opened', text: d.text, url: d.url }),
+  },
+  'dispute.message': {
+    sms: false,
+    render: (d) => ({ subject: 'New message in a dispute', text: d.text, url: d.url }),
+  },
+  'dispute.resolved': {
+    sms: false,
+    render: (d) => ({ subject: 'Dispute decided', text: d.text, url: d.url }),
+  },
   'report.outcome': {
     sms: false,
     render: (d) => ({ subject: 'Update on the listing you reported', text: d.text, url: d.url }),

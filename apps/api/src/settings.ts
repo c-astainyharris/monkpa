@@ -15,6 +15,8 @@ export const SETTING_DEFAULTS = {
   'admin.mfa_required': true,
   'contact.reveal.per_hour': 30,
   'contact.reveal.per_day': 100,
+  'chat.messages_per_hour': 60,
+  'chat.new_conversations_per_day': 20,
   'verification.calls_per_day': 10,
   'sms.daily_cap_per_user': 5,
   // REQ-AUTH-001 sign-in rules (spec "Sign-in" table).
@@ -49,6 +51,22 @@ export const SETTING_DEFAULTS = {
   'notify.quiet_hours': true,
   // End of the free year (YYYY-MM-DD); empty until launch day is fixed.
   'free_period.ends_at': '',
+  // Pay-to-post prices per 30 days in US cents (spec starting prices, "to test at month 7").
+  // Booking (feature.booking): deposit as a share of the stay; owners answer within this many hours.
+  'booking.deposit_percent': 20,
+  'booking.owner_answer_hours': 24,
+  'booking.free_cancel_hours': 48,
+  // Promotions (feature.promotions): spec gate of 20 confirmed listings per community.
+  'promotions.min_confirmed_listings': 20,
+  'promotions.featured_slots': 2,
+  'pricing.featured_week_usd_cents': 500,
+  'pricing.banner_week_usd_cents': 1000,
+  // Agent portal (feature.agent_portal): live listings an approved property agent may hold.
+  'agent.listing_cap': 200,
+  'pricing.room_usd_cents': 200,
+  'pricing.housing_usd_cents': 500,
+  'pricing.sale_usd_cents': 1000,
+  'pricing.business_usd_cents': 1000,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -73,7 +91,7 @@ export async function getStringSetting(prisma: PrismaClient, key: SettingKey): P
 
 export type SettingType = 'boolean' | 'number' | 'string' | 'date';
 export type SettingInfo = {
-  group: 'Features' | 'Launch' | 'Listings and review' | 'Badges' | 'Contact and limits' | 'Sign-in' | 'Security';
+  group: 'Features' | 'Launch' | 'Pay-to-post' | 'Listings and review' | 'Badges' | 'Contact and limits' | 'Sign-in' | 'Security';
   label: string;
   help?: string;
   min?: number;
@@ -86,8 +104,8 @@ const switchInfo = (label: string, help: string): SettingInfo => ({ group: 'Feat
 
 export const SETTING_INFO: Record<SettingKey, SettingInfo> = {
   'feature.messaging': switchInfo('In-app chat', 'Off at launch. While off, chat routes answer 404 and no chat screens show.'),
-  'feature.paid_listings': switchInfo('Pay-to-post', 'On after the free year.'),
-  'feature.payments': switchInfo('Deposits and service payments', 'Needs a payment provider.'),
+  'feature.paid_listings': switchInfo('Pay-to-post', 'Charging starts the day after "Free period ends" (or at once if that date is empty). Listers get 60 days\' notice first. Prices are under Pay-to-post.'),
+  'feature.payments': switchInfo('Deposits and service payments', 'Mobile money through the provider set in PAYMENT_PROVIDER (test until merchant keys exist). MonKpa never holds the money.'),
   'feature.booking': switchInfo('Hotel and guest-house booking', ''),
   'feature.reviews': switchInfo('Ratings after contact', ''),
   'feature.ai_search': switchInfo('Natural-language search', ''),
@@ -97,6 +115,18 @@ export const SETTING_INFO: Record<SettingKey, SettingInfo> = {
   'feature.offline_cache': switchInfo('Offline cache of recent searches', ''),
   'feature.disputes': switchInfo('Dispute resolution centre', ''),
   'free_period.ends_at': { group: 'Launch', label: 'Free period ends', help: 'Date the free year ends (extendable at the month-7 review). Empty until launch.' },
+  'booking.deposit_percent': { group: 'Contact and limits', label: 'Booking deposit, % of the stay (when booking and payments are on)', min: 0, max: 100, help: 'Paid by the guest straight to the owner\'s mobile-money number. 0 means no deposit.' },
+  'booking.owner_answer_hours': { group: 'Contact and limits', label: 'Hours an owner has to answer a booking request', min: 1, max: 168 },
+  'booking.free_cancel_hours': { group: 'Contact and limits', label: 'Guest may cancel with a refund up to this many hours before check-in', min: 0, max: 720 },
+  'promotions.min_confirmed_listings': { group: 'Pay-to-post', label: 'Confirmed listings a community needs before it takes promotions', min: 1, max: 1000, help: 'Spec: at least 20.' },
+  'promotions.featured_slots': { group: 'Pay-to-post', label: 'Featured slots per community at once', min: 1, max: 10 },
+  'pricing.featured_week_usd_cents': { group: 'Pay-to-post', label: 'Featured slot, per week (US cents)', min: 0, max: 100000 },
+  'pricing.banner_week_usd_cents': { group: 'Pay-to-post', label: 'Sponsored banner, per week (US cents)', min: 0, max: 100000 },
+  'agent.listing_cap': { group: 'Listings and review', label: 'Live listings an approved property agent may hold (agent portal)', min: 3, max: 5000, help: 'Spec: the portal is for agents with 50+ listings.' },
+  'pricing.room_usd_cents': { group: 'Pay-to-post', label: 'Empty room, per 30 days (US cents)', min: 0, max: 100000, help: 'Spec starting price US$2. Charged only when pay-to-post is on and the free period has ended.' },
+  'pricing.housing_usd_cents': { group: 'Pay-to-post', label: 'Apartment, house, shop, office, land to rent, per 30 days (US cents)', min: 0, max: 100000, help: 'Spec starting price US$5.' },
+  'pricing.sale_usd_cents': { group: 'Pay-to-post', label: 'House or land for sale, per 60-day period (US cents)', min: 0, max: 100000, help: 'Spec starting price US$10.' },
+  'pricing.business_usd_cents': { group: 'Pay-to-post', label: 'Hotel, guest house, restaurant, cook shop, per month (US cents)', min: 0, max: 100000, help: 'Spec starting price US$10.' },
   'launch.pilot_county': { group: 'Launch', label: 'Pilot county', help: 'Only county taking listings. Empty opens every county.' },
   'moderation.review_all': { group: 'Listings and review', label: 'Review every listing before it shows', help: 'Keep on for the pilot.' },
   'listing.new_per_day_cap': { group: 'Listings and review', label: 'New listings reviewed per day', min: 1, max: 1000, help: 'The rest wait "in line for review".' },
@@ -109,6 +139,8 @@ export const SETTING_INFO: Record<SettingKey, SettingInfo> = {
   'verification.calls_per_day': { group: 'Badges', label: 'Verification calls per day', min: 2, max: 100 },
   'contact.reveal.per_hour': { group: 'Contact and limits', label: 'Owner numbers one user may see per hour', min: 1, max: 1000 },
   'contact.reveal.per_day': { group: 'Contact and limits', label: 'Owner numbers one user may see per day', min: 1, max: 5000 },
+  'chat.messages_per_hour': { group: 'Contact and limits', label: 'Chat messages one user may send per hour (when chat is on)', min: 1, max: 1000 },
+  'chat.new_conversations_per_day': { group: 'Contact and limits', label: 'New chats one user may start per day (when chat is on)', min: 1, max: 500 },
   'sms.daily_cap_per_user': { group: 'Contact and limits', label: 'Texts per user per day (sign-in codes excluded)', min: 0, max: 50 },
   'notify.quiet_hours': { group: 'Contact and limits', label: 'Quiet hours 22:00–06:00', help: 'Messages other than sign-in codes wait until 06:00.' },
   'feedback.per_ip_per_hour': { group: 'Contact and limits', label: 'Feedback messages per address per hour', min: 1, max: 100 },

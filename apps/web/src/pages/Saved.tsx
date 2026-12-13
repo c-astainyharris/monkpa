@@ -147,7 +147,7 @@ export function SavedPage() {
   );
 }
 
-const KIND: Record<ContactHistoryItem['kind'], { label: string; icon: 'call' | 'chat' | 'visibility'; color: string }> = {
+const KIND: Record<ContactHistoryItem['kind'], { label: string; icon: 'call' | 'chat' | 'visibility' | 'forum'; color: string }> = {
   call_tap: { label: 'Phone call', icon: 'call', color: 'text-light-primary' },
   whatsapp_tap: {
     label: 'WhatsApp',
@@ -159,7 +159,15 @@ const KIND: Record<ContactHistoryItem['kind'], { label: string; icon: 'call' | '
     icon: 'visibility',
     color: 'text-light-on-surface-variant',
   },
+  // In-app chat (feature.messaging): starting a chat is recorded as a contact.
+  message: {
+    label: 'Chat message',
+    icon: 'forum',
+    color: 'text-light-primary',
+  },
 };
+// A kind added later on the server still shows, as a plain contact.
+const OTHER_KIND = { label: 'Contacted', icon: 'visibility' as const, color: 'text-light-on-surface-variant' };
 
 /** Rooms the user revealed, called or messaged (contact_history mockup). */
 export function ContactHistoryPage() {
@@ -208,7 +216,7 @@ export function ContactHistoryPage() {
           </StatusCard>
         )}
         {items?.map((row) => {
-          const kind = KIND[row.kind];
+          const kind = KIND[row.kind] ?? OTHER_KIND;
           const { listing } = row;
           const price = priceLabel(listing.priceAmountMinor, listing.currency, listing.pricePeriod);
           return (

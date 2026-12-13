@@ -23,7 +23,7 @@ export const RESEND_GAP_MS = HOUR_MS;
 export const MAX_SENDS = 5;
 
 /** Roles that may grant or lose a staff role on the Users screen (super admin only grants). */
-export const GRANTABLE_ROLES = ['field_agent', 'moderator', 'admin'] as const;
+export const GRANTABLE_ROLES = ['field_agent', 'moderator', 'admin', 'bulk_uploader'] as const;
 
 export type Confirmation = 'waiting' | 'confirmed' | 'declined' | 'expired';
 

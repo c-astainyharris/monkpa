@@ -19,7 +19,7 @@ const p = new PrismaClient();
 const DAY_MS = 86_400_000;
 
 // Roles from the spec's "Users, roles and journeys" table. super_admin is the founder at launch.
-const ROLES = ['seeker', 'lister', 'super_admin', 'admin', 'moderator', 'field_agent'];
+const ROLES = ['seeker', 'lister', 'super_admin', 'admin', 'moderator', 'field_agent', 'bulk_uploader'];
 
 // [key, label, enabled, confirmDays, hideDays, expireDays] — the spec's freshness table.
 const CATEGORIES = [

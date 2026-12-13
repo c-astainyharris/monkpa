@@ -66,6 +66,15 @@ import SymMail from '@material-symbols/svg-400/outlined/mail.svg?raw';
 import SymBarChart from '@material-symbols/svg-400/outlined/bar_chart.svg?raw';
 import SymAttachFile from '@material-symbols/svg-400/outlined/attach_file.svg?raw';
 import SymBlock from '@material-symbols/svg-400/outlined/block.svg?raw';
+import SymWarning from '@material-symbols/svg-400/outlined/warning.svg?raw';
+import SymStar from '@material-symbols/svg-400/outlined/star.svg?raw';
+import SymStarFill from '@material-symbols/svg-400/outlined/star-fill.svg?raw';
+import SymCalendarMonth from '@material-symbols/svg-400/outlined/calendar_month.svg?raw';
+import SymCampaign from '@material-symbols/svg-400/outlined/campaign.svg?raw';
+import SymCloudOff from '@material-symbols/svg-400/outlined/cloud_off.svg?raw';
+import SymSmartToy from '@material-symbols/svg-400/outlined/smart_toy.svg?raw';
+import SymForum from '@material-symbols/svg-400/outlined/forum.svg?raw';
+import SymSend from '@material-symbols/svg-400/outlined/send.svg?raw';
 import SymLightbulb from '@material-symbols/svg-400/outlined/lightbulb.svg?raw';
 import SymHomeFill from '@material-symbols/svg-400/outlined/home-fill.svg?raw';
 import SymSearchFill from '@material-symbols/svg-400/outlined/search-fill.svg?raw';
@@ -94,6 +103,15 @@ const ICONS = {
   'bar_chart': SymBarChart,
   'attach_file': SymAttachFile,
   'block': SymBlock,
+  'forum': SymForum,
+  'calendar_month': SymCalendarMonth,
+  'campaign': SymCampaign,
+  'cloud_off': SymCloudOff,
+  'smart_toy': SymSmartToy,
+  'star': SymStar,
+  'star-fill': SymStarFill,
+  'warning': SymWarning,
+  'send': SymSend,
   'schedule': SymSchedule,
   'link_off': SymLinkOff,
   'task_alt': SymTaskAlt,
