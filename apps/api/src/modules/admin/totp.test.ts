@@ -74,3 +74,15 @@ test('every setting has a label, and values are checked by type and range', () =
   assert.ok(validateSetting('free_period.ends_at', '31/12/2027'));
   assert.ok(SETTING_INFO['admin.mfa_required'].locked);
 });
+
+test('footer links: https only, emails and phone numbers checked, empty hides', () => {
+  assert.equal(validateSetting('social.facebook', 'https://www.facebook.com/monkpa'), null);
+  assert.equal(validateSetting('social.facebook', ''), null);
+  assert.ok(validateSetting('social.facebook', 'http://facebook.com/monkpa'));
+  assert.ok(validateSetting('social.facebook', 'javascript:alert(1)'));
+  assert.ok(validateSetting('footer.terms_url', 'monkpa.lr/terms'));
+  assert.equal(validateSetting('footer.contact_email', 'hello@monkpa.lr'), null);
+  assert.ok(validateSetting('footer.contact_email', 'hello'));
+  assert.equal(validateSetting('footer.contact_phone', '+231 77 000 0000'), null);
+  assert.ok(validateSetting('footer.contact_phone', 'call me'));
+});

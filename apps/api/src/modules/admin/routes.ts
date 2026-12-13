@@ -90,6 +90,7 @@ export function adminRoutes(prisma: PrismaClient) {
             min: info.min ?? null,
             max: info.max ?? null,
             locked: info.locked ?? null,
+            format: info.format ?? null,
             version: row?.version ?? 0,
             updatedAt: row?.updatedBy ? row.updatedAt.toISOString() : null,
             updatedBy: row?.updatedBy ? (editors.find((editor) => editor.userId === row.updatedBy)?.displayName ?? 'Staff') : null,

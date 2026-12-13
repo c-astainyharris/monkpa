@@ -63,6 +63,21 @@ export const SETTING_DEFAULTS = {
   'pricing.banner_week_usd_cents': 1000,
   // Agent portal (feature.agent_portal): live listings an approved property agent may hold.
   'agent.listing_cap': 200,
+  // Footer and social links (super admin). Empty means the link is not shown.
+  'social.facebook': '',
+  'social.whatsapp': '',
+  'social.instagram': '',
+  'social.tiktok': '',
+  'social.x': '',
+  'social.youtube': '',
+  'social.linkedin': '',
+  'footer.about_url': '',
+  'footer.help_url': '',
+  'footer.terms_url': '',
+  'footer.privacy_url': '',
+  'footer.blog_url': '',
+  'footer.contact_email': '',
+  'footer.contact_phone': '',
   'pricing.room_usd_cents': 200,
   'pricing.housing_usd_cents': 500,
   'pricing.sale_usd_cents': 1000,
@@ -91,13 +106,15 @@ export async function getStringSetting(prisma: PrismaClient, key: SettingKey): P
 
 export type SettingType = 'boolean' | 'number' | 'string' | 'date';
 export type SettingInfo = {
-  group: 'Features' | 'Launch' | 'Pay-to-post' | 'Listings and review' | 'Badges' | 'Contact and limits' | 'Sign-in' | 'Security';
+  group: 'Features' | 'Launch' | 'Footer and social links' | 'Pay-to-post' | 'Listings and review' | 'Badges' | 'Contact and limits' | 'Sign-in' | 'Security';
   label: string;
   help?: string;
   min?: number;
   max?: number;
   /** Shown but not changeable from the screen (needs database access). */
   locked?: string;
+  /** Text settings checked as a web address, an email or a phone number. */
+  format?: 'url' | 'email' | 'phone';
 };
 
 const switchInfo = (label: string, help: string): SettingInfo => ({ group: 'Features', label, help });
@@ -123,6 +140,20 @@ export const SETTING_INFO: Record<SettingKey, SettingInfo> = {
   'pricing.featured_week_usd_cents': { group: 'Pay-to-post', label: 'Featured slot, per week (US cents)', min: 0, max: 100000 },
   'pricing.banner_week_usd_cents': { group: 'Pay-to-post', label: 'Sponsored banner, per week (US cents)', min: 0, max: 100000 },
   'agent.listing_cap': { group: 'Listings and review', label: 'Live listings an approved property agent may hold (agent portal)', min: 3, max: 5000, help: 'Spec: the portal is for agents with 50+ listings.' },
+  'social.facebook': { group: 'Footer and social links', label: 'Facebook page', format: 'url', help: 'Full https:// address. Empty hides it.' },
+  'social.whatsapp': { group: 'Footer and social links', label: 'WhatsApp channel or chat link', format: 'url', help: 'For example https://wa.me/231770000000 or a channel link.' },
+  'social.instagram': { group: 'Footer and social links', label: 'Instagram', format: 'url', help: '' },
+  'social.tiktok': { group: 'Footer and social links', label: 'TikTok', format: 'url', help: '' },
+  'social.x': { group: 'Footer and social links', label: 'X (Twitter)', format: 'url', help: '' },
+  'social.youtube': { group: 'Footer and social links', label: 'YouTube', format: 'url', help: '' },
+  'social.linkedin': { group: 'Footer and social links', label: 'LinkedIn', format: 'url', help: '' },
+  'footer.about_url': { group: 'Footer and social links', label: 'About MonKpa page', format: 'url', help: 'A page about the company, if you have one.' },
+  'footer.help_url': { group: 'Footer and social links', label: 'Help centre or FAQ', format: 'url', help: '' },
+  'footer.terms_url': { group: 'Footer and social links', label: 'Terms of use', format: 'url', help: 'Needed before a public launch.' },
+  'footer.privacy_url': { group: 'Footer and social links', label: 'Privacy policy', format: 'url', help: 'Needed before a public launch.' },
+  'footer.blog_url': { group: 'Footer and social links', label: 'News or blog', format: 'url', help: '' },
+  'footer.contact_email': { group: 'Footer and social links', label: 'Contact email', format: 'email', help: 'Shown in the footer as a mail link.' },
+  'footer.contact_phone': { group: 'Footer and social links', label: 'Contact phone', format: 'phone', help: 'Shown in the footer as a call link, for example +231 77 000 0000.' },
   'pricing.room_usd_cents': { group: 'Pay-to-post', label: 'Empty room, per 30 days (US cents)', min: 0, max: 100000, help: 'Spec starting price US$2. Charged only when pay-to-post is on and the free period has ended.' },
   'pricing.housing_usd_cents': { group: 'Pay-to-post', label: 'Apartment, house, shop, office, land to rent, per 30 days (US cents)', min: 0, max: 100000, help: 'Spec starting price US$5.' },
   'pricing.sale_usd_cents': { group: 'Pay-to-post', label: 'House or land for sale, per 60-day period (US cents)', min: 0, max: 100000, help: 'Spec starting price US$10.' },
@@ -189,9 +220,35 @@ export function validateSetting(key: SettingKey, value: unknown): string | null 
       if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return 'Enter a date as YYYY-MM-DD, or leave it empty.';
       return null;
     default:
-      if (typeof value !== 'string' || value.length > 80) return 'Enter up to 80 characters.';
+      if (typeof value !== 'string') return 'Enter text.';
+      if (info.format && value !== '') return checkFormat(info.format, value);
+      if (value.length > 80) return 'Enter up to 80 characters.';
       return null;
   }
+}
+
+/** Footer links: https addresses only (no javascript: or plain http), a real-looking email or phone. */
+export function checkFormat(format: 'url' | 'email' | 'phone', value: string): string | null {
+  if (format === 'url') {
+    if (value.length > 300) return 'Keep the address under 300 characters.';
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && url.hostname.includes('.') ? null : 'Enter a full address starting with https://';
+    } catch {
+      return 'Enter a full address starting with https://';
+    }
+  }
+  if (format === 'email') return /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i.test(value) && value.length <= 120 ? null : 'Enter an email address.';
+  return /^\+?[0-9][0-9\s-]{6,18}$/.test(value) ? null : 'Enter a phone number, for example +231 77 000 0000.';
+}
+
+/** Links for the site footer: only the ones the super admin filled in. */
+export async function footerLinks(prisma: PrismaClient): Promise<Record<string, string>> {
+  const keys = (Object.keys(SETTING_DEFAULTS) as SettingKey[]).filter((key) => key.startsWith('social.') || key.startsWith('footer.'));
+  const rows = await prisma.systemSetting.findMany({ where: { key: { in: keys } } });
+  const out: Record<string, string> = {};
+  for (const row of rows) if (typeof row.value === 'string' && row.value.trim()) out[row.key] = row.value.trim();
+  return out;
 }
 
 /** Feature switches currently on, for GET /config (the web app hides everything else). */

@@ -6,7 +6,7 @@ import { useToast } from '../ui/state';
 
 const card = 'bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col';
 const field = 'min-h-[40px] px-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest font-body text-body-md focus:border-light-primary focus:outline-none';
-const GROUP_ORDER = ['Features', 'Launch', 'Pay-to-post', 'Listings and review', 'Badges', 'Contact and limits', 'Sign-in', 'Security'];
+const GROUP_ORDER = ['Features', 'Launch', 'Footer and social links', 'Pay-to-post', 'Listings and review', 'Badges', 'Contact and limits', 'Sign-in', 'Security'];
 
 /** REQ-ADM-001: System Settings and the audit log (super admin). */
 export function SettingsAuditSection() {
@@ -130,7 +130,7 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: () => void 
           )}
         </div>
         <div className="flex items-center gap-gutter-sm">
-          <span className={`px-gutter-xs py-0.5 rounded-sm font-label text-label-sm ${item.type === 'boolean' ? (item.value ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container-high text-light-on-surface-variant') : 'bg-light-surface-container-low text-light-on-surface'}`}>
+          <span className={`px-gutter-xs py-0.5 rounded-sm font-label text-label-sm break-all ${item.type === 'boolean' ? (item.value ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container-high text-light-on-surface-variant') : 'bg-light-surface-container-low text-light-on-surface'}`}>
             {show(item, item.value)}
           </span>
           {changed && <span className="font-body text-body-sm text-light-on-surface-variant">default {show(item, item.defaultValue)}</span>}
@@ -161,16 +161,17 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: () => void 
           ) : (
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-light-on-surface-variant">
-                New value{item.min !== null ? ` (${item.min}–${item.max})` : item.type === 'date' ? ' (YYYY-MM-DD, or empty)' : ''}
+                New value{item.min !== null ? ` (${item.min}–${item.max})` : item.type === 'date' ? ' (YYYY-MM-DD, or empty)' : item.format ? ' (leave empty to hide it)' : ''}
               </span>
               <input
                 aria-label={`New value for ${item.label}`}
-                type={item.type === 'number' ? 'number' : item.type === 'date' ? 'date' : 'text'}
+                type={item.type === 'number' ? 'number' : item.type === 'date' ? 'date' : item.format === 'url' ? 'url' : item.format === 'email' ? 'email' : item.format === 'phone' ? 'tel' : 'text'}
+                placeholder={item.format === 'url' ? 'https://' : item.format === 'email' ? 'hello@example.com' : item.format === 'phone' ? '+231 77 000 0000' : undefined}
                 value={String(draft)}
                 min={item.min ?? undefined}
                 max={item.max ?? undefined}
                 onChange={(e) => setDraft(e.target.value)}
-                className={`${field} w-48`}
+                className={`${field} ${item.format ? 'w-full max-w-xl' : 'w-48'}`}
               />
             </label>
           )}

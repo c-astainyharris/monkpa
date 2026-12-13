@@ -244,7 +244,15 @@ System Settings are rows in `SystemSetting`, written by the seed with defaults f
 | `promotions.min_confirmed_listings`, `promotions.featured_slots` | 20, 2 | Promotion gate and slots |
 | `pricing.featured_week_usd_cents`, `pricing.banner_week_usd_cents` | 500, 1000 | Promotion prices per week |
 | `agent.listing_cap` | 200 | Live listings for an approved property agent |
+| `social.*`, `footer.*` | empty | Footer and social links (see below) |
 | `feature.*` | false | The eleven switches above |
+
+### Footer and social links
+The super admin sets the links in the site footer under **Admin → Settings & Audit → Footer and social links**, like any other setting (a reason and an authenticator code; every change is in the audit log):
+- Social pages: Facebook, WhatsApp (a `https://wa.me/231…` chat or a channel link), Instagram, TikTok, X, YouTube, LinkedIn.
+- Other links: About MonKpa, Help centre, News, Terms of use, Privacy policy, a contact email and a contact phone number.
+
+Web addresses must start with `https://`. Only filled-in links show; empty ones are hidden. They appear in the footer on tablets and desktops, and at the bottom of the home page on phones, and open in a new tab. Platforms are named in text; no brand logos are bundled.
 
 ## Environment variables
 All are listed with comments in `.env.example`. Important ones: `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `MFA_ENCRYPTION_KEY`, `OTP_MODE`, `WEB_ORIGIN`, `API_PUBLIC_URL`, `WEB_INDEX_FILE`, `SUPER_ADMIN_PHONE`, `JOBS_ENABLED`, `TRUST_PROXY`, `COOKIE_DOMAIN`, `MEDIA_MODE` with `CLOUDINARY_*`, `SMS_PROVIDER` with `ORANGE_*`, `EMAIL_PROVIDER` with `SMTP_*`, `VAPID_*`, and for the later features `REDIS_URL`, `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET`, `PAYMENT_ALLOW_TEST`. The web app reads `VITE_API_URL` at build time.

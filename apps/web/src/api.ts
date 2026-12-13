@@ -317,7 +317,7 @@ export async function getCommunities(districtId: string) {
 /** Find communities by name or local spelling ("Redlight" finds Red Light). */
 /** Site settings: the launch pilot county (null when every county is open). */
 /** Site settings: the pilot county and the names of switched-on features (switched-off ones are never named). */
-export const getConfig = () => request<{ pilotCounty: { id: string; name: string } | null; features: string[] }>('/config');
+export const getConfig = () => request<{ pilotCounty: { id: string; name: string } | null; features: string[]; links?: Record<string, string> }>('/config');
 
 /** Add a community missing from a district. Returns the existing one when the name is already there. */
 export const addCommunity = (districtId: string, name: string) =>
@@ -805,6 +805,7 @@ export type SettingItem = {
   min: number | null;
   max: number | null;
   locked: string | null;
+  format?: 'url' | 'email' | 'phone' | null;
   version: number;
   updatedAt: string | null;
   updatedBy: string | null;

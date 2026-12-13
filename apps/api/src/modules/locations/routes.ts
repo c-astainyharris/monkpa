@@ -4,7 +4,7 @@ import { refuseRestricted } from '../cases/users.js';
 import { z } from 'zod';
 import { sendProblem } from '../../middleware/problem.js';
 import { actorOf, requireRole, requireUser } from '../../middleware/auth.js';
-import { getNumberSetting, enabledFeatures } from '../../settings.js';
+import { getNumberSetting, enabledFeatures, footerLinks } from '../../settings.js';
 import { pilotCounty } from './service.js';
 import { asyncRoute, num, text, uuidParam } from '../../lib/http.js';
 import { aliasList, cleanAliases, foldName, matchPlace } from './names.js';
@@ -184,11 +184,12 @@ export function locationRoutes(prisma: PrismaClient): Router {
   router.get(
     '/config',
     asyncRoute(async (_req, res) => {
-      const [pilot, features] = await Promise.all([pilotCounty(prisma), enabledFeatures(prisma)]);
+      const [pilot, features, links] = await Promise.all([pilotCounty(prisma), enabledFeatures(prisma), footerLinks(prisma)]);
       // Not cached: a switch turned on or off shows on the next page load.
       res.setHeader('Cache-Control', 'no-cache');
       // REQ-ADM-001: only switched-on features are named; the web app shows nothing for the rest.
-      res.json({ pilotCounty: pilot, features });
+      // Footer and social links set by the super admin (empty ones left out).
+      res.json({ pilotCounty: pilot, features, links });
     }),
   );
 

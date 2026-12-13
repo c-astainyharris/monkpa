@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { CompanyLinks, SocialLinks } from './FooterLinks';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Icon, type IconName } from './Icon';
@@ -267,10 +268,11 @@ export function SiteFooter() {
       {/* Pushes the footer to the bottom of short pages */}
       <div aria-hidden="true" className="hidden md:block flex-1 min-h-[64px]" />
       <footer className="hidden md:block border-t border-light-outline-variant bg-light-surface-container-low">
-        <Container className="py-gutter-xl grid grid-cols-4 gap-gutter-lg">
+        <Container className="py-gutter-xl grid grid-cols-5 gap-gutter-lg">
           <div className="col-span-2 flex flex-col gap-gutter-sm">
             <Brand />
             <p className="font-body text-body-md text-light-on-surface-variant max-w-sm">Find a room in the community you want, check when it was last confirmed, and call the owner yourself.</p>
+            <SocialLinks className="pt-gutter-xs" />
           </div>
           <nav aria-label="Find" className="flex flex-col gap-gutter-xs">
             <span className="font-title text-title-md text-light-on-surface">Find</span>
@@ -300,6 +302,10 @@ export function SiteFooter() {
             </Link>
             <FeedbackLink className="font-body text-body-md text-light-on-surface-variant hover:text-light-primary" />
           </nav>
+          <CompanyLinks className="flex flex-col gap-gutter-xs" linkClass="font-body text-body-md text-light-on-surface-variant hover:text-light-primary" />
+        </Container>
+        <Container className="py-gutter-sm border-t border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">
+          © {new Date().getFullYear()} MonKpa · Monrovia, Liberia
         </Container>
       </footer>
     </>

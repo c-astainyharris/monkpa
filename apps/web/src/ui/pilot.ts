@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getConfig } from '../api';
 
 export type Pilot = { id: string; name: string } | null;
-type Config = { pilot: Pilot; features: string[] };
+type Config = { pilot: Pilot; features: string[]; links: Record<string, string> };
 
 // Undefined while loading.
 let cached: Config | undefined;
@@ -12,10 +12,10 @@ let pending: Promise<Config> | null = null;
 export function loadConfig(): Promise<Config> {
   if (cached !== undefined) return Promise.resolve(cached);
   pending ??= getConfig()
-    .then((config) => (cached = { pilot: config.pilotCounty, features: config.features ?? [] }))
+    .then((config) => (cached = { pilot: config.pilotCounty, features: config.features ?? [], links: config.links ?? {} }))
     .catch(() => {
       pending = null;
-      return { pilot: null, features: [] };
+      return { pilot: null, features: [], links: {} };
     });
   return pending;
 }
@@ -50,4 +50,17 @@ export function useFeature(name: string): boolean {
     };
   }, [name]);
   return on;
+}
+
+/** Footer and social links set by the super admin (only the filled-in ones). */
+export function useFooterLinks(): Record<string, string> {
+  const [links, setLinks] = useState<Record<string, string>>(cached?.links ?? {});
+  useEffect(() => {
+    let live = true;
+    loadConfig().then((value) => live && setLinks(value.links));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return links;
 }

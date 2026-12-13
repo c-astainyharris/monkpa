@@ -4,6 +4,7 @@ import { getListings, getPopularCommunities, type Listing, type PopularCommunity
 import { Icon, type IconName } from '../ui/Icon';
 import { ListingCard, ListingCardSkeleton, ListingPhoto } from '../ui/ListingCard';
 import { BottomNav, Container, Page, SafetyAlert, SiteFooter, TopBar } from '../ui/Shell';
+import { CompanyLinks, SocialLinks } from '../ui/FooterLinks';
 import { badgeOf, confirmedLabel, placeLine, priceLabel } from '../ui/format';
 import { useCategories } from '../ui/listingTypes';
 import { usePilot } from '../ui/pilot';
@@ -371,6 +372,8 @@ export function Home() {
               Feedback
             </Link>
           </nav>
+          <CompanyLinks heading={false} className="flex flex-wrap gap-x-gutter-md gap-y-gutter-xs" linkClass="font-label text-label-md text-light-on-surface-variant hover:text-light-primary" />
+          <SocialLinks className="pt-gutter-xs" />
         </footer>
         <SiteFooter />
       </main>
