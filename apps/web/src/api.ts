@@ -1,4 +1,9 @@
-export const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+/**
+ * The API base. Empty VITE_API_URL means "this site's own /api/v1", which Vite forwards to the
+ * API in development (vite.config.ts) and the web host forwards in production. Set VITE_API_URL
+ * to a full address only when the API is on another domain that lists this site in WEB_ORIGIN.
+ */
+export const API = import.meta.env.VITE_API_URL || '/api/v1';
 
 type ApiListing = {
   id: string;

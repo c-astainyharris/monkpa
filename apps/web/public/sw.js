@@ -8,6 +8,8 @@
  */
 const OFFLINE_CACHE = 'monkpa-offline-v1';
 const CONFIG_CACHE = 'monkpa-config';
+// Logo and icons, kept with the app shell so the header and home-screen icon show offline.
+const BRAND_FILES = new Set(['/icon.svg', '/favicon.ico', '/icon-192.png', '/manifest.webmanifest']);
 const LIMITS = { search: 20, listing: 50, shell: 80, config: 1 };
 let offlineOn = null; // null until read back from CONFIG_CACHE after a restart
 
@@ -35,7 +37,7 @@ function kindOf(request) {
   if (/\/api\/v1\/config$/.test(url.pathname)) return 'config';
   if (/\/api\/v1\/listings$/.test(url.pathname)) return url.searchParams.has('cursor') ? null : 'search';
   if (/\/api\/v1\/listings\/[0-9a-f-]{36}$/i.test(url.pathname)) return 'listing';
-  if (url.origin === self.location.origin && (request.mode === 'navigate' || url.pathname.startsWith('/assets/') || url.pathname === '/icon.svg')) return 'shell';
+  if (url.origin === self.location.origin && (request.mode === 'navigate' || url.pathname.startsWith('/assets/') || BRAND_FILES.has(url.pathname))) return 'shell';
   return null;
 }
 
@@ -122,8 +124,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'MonKpa', {
       body: data.body || '',
-      icon: '/icon.svg',
-      badge: '/icon.svg',
+      // PNG: phones do not show SVG notification icons. The badge is the white symbol alone.
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
       data: { url: data.url || '/' },
     }),
   );

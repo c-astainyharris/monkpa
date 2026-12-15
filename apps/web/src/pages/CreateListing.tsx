@@ -627,7 +627,7 @@ export function CreateListing() {
           {step === 4 && listing && (
             <section className="flex flex-col gap-gutter-sm">
               <h2 className="font-headline text-headline-md text-light-on-surface">Add 3 to 5 photos</h2>
-              <p className="font-body text-body-sm text-light-on-surface-variant">{copy.photoTips} The first photo is the cover. Use real photos you took; AI-made or AI-edited photos are not accepted.</p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">{copy.photoTips} The first photo is the cover. Use real photos you took; AI-made or AI-edited photos are not accepted. <Link to="/help#photos" className="text-light-primary underline">Photo tips</Link></p>
               <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-gutter-xs">
                 {photos.map((photo, index) => (
                   <div key={photo.id} className="group relative h-24 md:h-28 rounded overflow-hidden border border-light-outline-variant bg-light-surface-container-high animate-scale-in">

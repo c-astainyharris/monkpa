@@ -92,6 +92,7 @@ export function AccountPage() {
     ...(paymentsOn ? [{ to: '/account/payments', icon: 'payments' as IconName, label: 'Payments' }] : []),
     { to: '/saved', icon: 'favorite', label: 'Saved rooms' },
     { to: '/contacts', icon: 'history', label: 'Contact history' },
+    { to: '/help', icon: 'help', label: 'Help & FAQ' },
     { to: '/safety', icon: 'shield', label: 'Safety Centre' },
     { to: '/feedback?from=/account', icon: 'chat', label: 'Send feedback or a suggestion' },
   ];

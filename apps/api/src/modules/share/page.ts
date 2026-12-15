@@ -81,6 +81,9 @@ export function cleanText(value: string | null | undefined, max: number): string
  * The preview photo: 1200 × 630 JPEG from Cloudinary (WhatsApp shows JPEG reliably, not WebP,
  * and skips large files); a local development photo is used as it is.
  */
+/** The brand link-preview image the web app serves (public/brand/monkpa-share.png). */
+export const brandImageUrl = (webOrigin: string) => `${webOrigin.replace(/\/$/, '')}/brand/monkpa-share.png`;
+
 export function previewImageUrl(url: string | null | undefined): string | null {
   if (!url || !/^https?:\/\//i.test(url)) return null;
   return url.includes('/image/upload/') ? url.replace('/image/upload/', '/image/upload/f_jpg,q_auto:good,c_fill,g_auto,w_1200,h_630/') : url;
@@ -124,7 +127,8 @@ export function listingMeta(listing: ShareListing, webOrigin: string, options: {
     title: `${title} · ${price}${place ? ` in ${listing.community || listing.district || listing.county}` : ''} | ${SITE}`,
     description: cleanText(description, 300),
     canonicalUrl: `${webOrigin.replace(/\/$/, '')}${listingPath(listing)}`,
-    imageUrl: previewImageUrl(listing.photoUrl),
+    // No photo yet: the MonKpa brand card (1200 x 630) from the web app.
+    imageUrl: previewImageUrl(listing.photoUrl) ?? brandImageUrl(webOrigin),
     index: options.index ?? true,
     summary: [title, lead, about, listing.categoryName ?? '', 'Never pay before you see the place. Call the owner from the MonKpa app.'].filter(Boolean),
   };
@@ -157,7 +161,7 @@ export function headTags(meta: PageMeta): string {
     tag('property', 'og:url', meta.canonicalUrl),
     tag('property', 'og:image', meta.imageUrl),
     meta.imageUrl?.startsWith('https://') ? tag('property', 'og:image:secure_url', meta.imageUrl) : '',
-    meta.imageUrl?.includes('w_1200,h_630') ? `${tag('property', 'og:image:width', '1200')}${tag('property', 'og:image:height', '630')}` : '',
+    meta.imageUrl?.includes('w_1200,h_630') || meta.imageUrl?.endsWith('/brand/monkpa-share.png') ? `${tag('property', 'og:image:width', '1200')}${tag('property', 'og:image:height', '630')}` : '',
     tag('property', 'og:locale', 'en_US'),
     tag('name', 'twitter:card', meta.imageUrl ? 'summary_large_image' : 'summary'),
   ];

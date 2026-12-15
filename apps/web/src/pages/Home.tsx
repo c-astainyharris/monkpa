@@ -9,6 +9,7 @@ import { badgeOf, confirmedLabel, placeLine, priceLabel } from '../ui/format';
 import { useCategories } from '../ui/listingTypes';
 import { usePilot } from '../ui/pilot';
 import { loadPlace, placeParams, storePlace } from '../ui/state';
+import { BrandLockup } from '../ui/BrandLogo';
 
 // Other categories after "Empty room", which always comes first (spec: rooms first).
 const TILES: Array<{
@@ -356,8 +357,8 @@ export function Home() {
         </section>
 
         <footer className="md:hidden border-t border-light-outline-variant mx-gutter-md pt-gutter-md pb-gutter-lg flex flex-col gap-gutter-sm">
-          <span className="font-headline text-title-md text-light-primary">MonKpa</span>
-          <p className="font-body text-body-sm text-light-on-surface-variant">Find your room. See that it is real. Call the owner.</p>
+          <BrandLockup size="sm" />
+          <p className="font-body text-body-sm text-light-on-surface-variant">Connecting People to Places. Find your room, see that it is real, call the owner.</p>
           <nav aria-label="Footer links" className="flex flex-wrap gap-x-gutter-md gap-y-gutter-xs pt-gutter-xs">
             <Link to="/verification" className="font-label text-label-md text-light-on-surface-variant hover:text-light-primary">
               Badges

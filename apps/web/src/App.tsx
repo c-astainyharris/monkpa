@@ -41,6 +41,9 @@ const DisputesPage = lazy(() => import('./pages/Disputes').then((module) => ({ d
 const DisputePage = lazy(() => import('./pages/Disputes').then((module) => ({ default: module.DisputePage })));
 const OpenDisputePage = lazy(() => import('./pages/Disputes').then((module) => ({ default: module.OpenDisputePage })));
 const BulkPage = lazy(() => import('./pages/Bulk').then((module) => ({ default: module.BulkPage })));
+const HelpPage = lazy(() => import('./pages/Help').then((module) => ({ default: module.HelpPage })));
+const TermsPage = lazy(() => import('./pages/Legal').then((module) => ({ default: module.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/Legal').then((module) => ({ default: module.PrivacyPage })));
 const OwnerConfirmPage = lazy(() => import('./pages/OwnerConfirm').then((module) => ({ default: module.OwnerConfirmPage })));
 const VerificationRequestPage = lazy(() => import('./pages/Verification').then((module) => ({ default: module.VerificationRequestPage })));
 const DashboardPage = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.DashboardPage })));
@@ -124,6 +127,9 @@ export default function App() {
             <Route path="/disputes/:id" element={<DisputePage />} />
             <Route path="/bulk" element={<BulkPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </PageFade>

@@ -119,6 +119,9 @@ export function SafetyPage() {
             National Police.
           </p>
         </section>
+        <Link to="/help" className="press self-start inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded border border-light-outline font-label text-label-md text-light-primary">
+          <Icon name="help" className="text-[20px]" /> More answers in Help &amp; FAQ
+        </Link>
       </main>
       <SiteFooter />
       <BottomNav />

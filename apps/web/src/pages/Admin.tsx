@@ -30,6 +30,7 @@ import { PromotionsReviewSection } from './Promotions';
 import { DisputesAdminSection } from './Disputes';
 import { AgentApplicationsSection } from './AgentPortal';
 import { ChatReportsSection, ReviewReportsSection } from './AdminChat';
+import { BrandSymbol } from '../ui/BrandLogo';
 
 const STAFF = ['super_admin', 'admin', 'moderator', 'field_agent'];
 type QueueName = 'pending' | 'queued' | 'suspended';
@@ -135,11 +136,9 @@ export function AdminPage() {
       <aside className="w-full lg:w-[250px] shrink-0 bg-light-primary text-light-on-primary p-gutter-md flex flex-col justify-between gap-gutter-lg">
         <div className="flex flex-col gap-gutter-lg">
           <Link to="/admin" className="flex items-center gap-gutter-sm">
-            <span className="w-9 h-9 rounded bg-light-on-primary/15 flex items-center justify-center shrink-0">
-              <Icon name="verified_user" className="text-[20px]" />
-            </span>
+            <BrandSymbol tone="white" className="h-8" />
             <div className="flex flex-col">
-              <span className="font-headline text-title-lg leading-none">MonKpa Admin</span>
+              <span className="font-headline font-bold text-title-lg leading-none">MonKpa Admin</span>
               <span className="font-body text-body-sm text-light-on-primary-container leading-none mt-0.5">Restricted route</span>
             </div>
           </Link>

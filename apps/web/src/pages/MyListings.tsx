@@ -205,6 +205,11 @@ export function MyListingsPage() {
                     <p className="font-body text-body-sm text-light-on-surface-variant truncate">{where}</p>
                   </div>
                   <span className={`font-body text-body-sm ${listing.status === 'rejected' ? 'text-light-error' : 'text-light-on-surface-variant'}`}>{subline(listing)}</span>
+                  {['needs_confirmation', 'hidden'].includes(listing.status) && (
+                    <Link to="/help#not-recently-confirmed" className="font-label text-label-sm text-light-primary underline" data-help-link>
+                      Why?
+                    </Link>
+                  )}
                 </div>
               </div>
               {['needs_confirmation', 'hidden'].includes(listing.status) && (

@@ -73,6 +73,11 @@ import SymCalendarMonth from '@material-symbols/svg-400/outlined/calendar_month.
 import SymCampaign from '@material-symbols/svg-400/outlined/campaign.svg?raw';
 import SymCloudOff from '@material-symbols/svg-400/outlined/cloud_off.svg?raw';
 import SymSmartToy from '@material-symbols/svg-400/outlined/smart_toy.svg?raw';
+import SymAddHome from '@material-symbols/svg-400/outlined/add_home.svg?raw';
+import SymExpandMore from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
+import SymPolicy from '@material-symbols/svg-400/outlined/policy.svg?raw';
+import SymContract from '@material-symbols/svg-400/outlined/contract.svg?raw';
+import SymQuiz from '@material-symbols/svg-400/outlined/quiz.svg?raw';
 import SymForum from '@material-symbols/svg-400/outlined/forum.svg?raw';
 import SymSend from '@material-symbols/svg-400/outlined/send.svg?raw';
 import SymLightbulb from '@material-symbols/svg-400/outlined/lightbulb.svg?raw';
@@ -104,6 +109,11 @@ const ICONS = {
   'attach_file': SymAttachFile,
   'block': SymBlock,
   'forum': SymForum,
+  'add_home': SymAddHome,
+  'expand_more': SymExpandMore,
+  'policy': SymPolicy,
+  'contract': SymContract,
+  'quiz': SymQuiz,
   'calendar_month': SymCalendarMonth,
   'campaign': SymCampaign,
   'cloud_off': SymCloudOff,

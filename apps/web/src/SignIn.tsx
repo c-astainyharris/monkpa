@@ -5,6 +5,7 @@ import { safeNext, useAuth } from './auth';
 import { Icon } from './ui/Icon';
 import { usePhoneSignIn } from './ui/usePhoneSignIn';
 import { SuspendedNotice } from './ui/Appeal';
+import { BrandLockup } from './ui/BrandLogo';
 
 const inputBase =
   'border border-light-outline bg-light-surface-container-lowest text-light-on-surface rounded focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary focus:outline-none';
@@ -73,6 +74,11 @@ export function SignInSteps({ flow, compact = false }: { flow: Flow; compact?: b
           <input type="checkbox" checked={flow.adult} onChange={(e) => flow.setAdult(e.target.checked)} required className="rounded border-light-outline text-light-primary focus:ring-light-primary" />
           <span className="font-body text-body-md text-light-on-surface">I am 18 or older</span>
         </label>
+        <p className="font-body text-body-sm text-light-on-surface-variant" data-legal-note>
+          By continuing you agree to the{' '}
+          <Link to="/terms" className="text-light-primary underline">Terms of use</Link> and the{' '}
+          <Link to="/privacy" className="text-light-primary underline">Privacy policy</Link>.
+        </p>
         {errorBox}
         <button
           type="submit"
@@ -211,11 +217,8 @@ export function SignIn() {
   return (
     <div className="min-h-screen flex flex-col max-w-[430px] md:max-w-none mx-auto bg-light-surface">
       <header className="px-gutter-md md:px-gutter-lg py-gutter-md flex items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest">
-        <Link to="/" className="flex items-center gap-gutter-sm">
-          <span className="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
-            <Icon name="home_pin" className="text-[20px]" />
-          </span>
-          <span className="font-headline text-title-lg text-light-primary">MonKpa</span>
+        <Link to="/" className="flex items-center" aria-label="MonKpa home" data-brand>
+          <BrandLockup />
         </Link>
         <Link to="/" className="font-label text-label-md text-light-on-surface-variant hover:text-light-primary">
           Back to home

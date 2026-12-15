@@ -15,6 +15,7 @@ The product rules are in `docs/MonKpa Product and Engineering Specification v3.2
 - [Features that start switched off](#features-that-start-switched-off)
 - [Admin console](#admin-console)
 - [Settings](#settings)
+- [Brand: logo and icons](#brand-logo-and-icons)
 - [Environment variables](#environment-variables)
 - [Deployment](#deployment)
 - [Tests](#tests)
@@ -48,6 +49,8 @@ In the `monkpa` folder (Windows PowerShell or CMD works):
 6. Add the locations, categories, settings and demo data: `npm run db:seed`
 7. Start the web app and API: `npm run dev`
 8. Open `http://localhost:5173`. API health check: `http://localhost:8000/api/v1/health`.
+
+The web app calls the API on its own address (`/api/v1`) and Vite forwards those calls, with chat and local photos, to `http://localhost:8000` (change it with `API_PROXY_TARGET`). So the app also works when opened by this computer's IP address (for example `http://172.30.64.1:5173`) or from a phone on the same Wi-Fi, without CORS errors. For photos to show on a phone too, set `API_PUBLIC_URL=http://<this computer's IP>:5173` in `.env`. Redis is not needed for local use; chat works on one API process without it.
 
 ## Updating an existing setup
 After pulling new changes, run:
@@ -247,12 +250,26 @@ System Settings are rows in `SystemSetting`, written by the seed with defaults f
 | `social.*`, `footer.*` | empty | Footer and social links (see below) |
 | `feature.*` | false | The eleven switches above |
 
+### Help, Terms and Privacy pages
+- `/help` is a Help & FAQ for guests and listers: a search box, two tabs (Finding a place, Posting a place) and questions that open on tap, most linking to the right screen. Answers about a switched-off feature appear only when it is on. The content is in `apps/web/src/ui/helpContent.ts`. It is linked from Account, the Safety Centre, the footer, the photo step and unconfirmed listings.
+- `/terms` and `/privacy` hold a plain-language Terms of use and Privacy policy (`apps/web/src/pages/Legal.tsx`), linked from the footer and the sign-in screen. **They are a starting draft: have a Liberian lawyer review them before a public launch.**
+
 ### Footer and social links
 The super admin sets the links in the site footer under **Admin → Settings & Audit → Footer and social links**, like any other setting (a reason and an authenticator code; every change is in the audit log):
 - Social pages: Facebook, WhatsApp (a `https://wa.me/231…` chat or a channel link), Instagram, TikTok, X, YouTube, LinkedIn.
 - Other links: About MonKpa, Help centre, News, Terms of use, Privacy policy, a contact email and a contact phone number.
 
-Web addresses must start with `https://`. Only filled-in links show; empty ones are hidden. They appear in the footer on tablets and desktops, and at the bottom of the home page on phones, and open in a new tab. Platforms are named in text; no brand logos are bundled.
+Web addresses must start with `https://`. Social pages, About, News and the contact details show only when filled in. Help & FAQ, Terms of use and Privacy policy always show: MonKpa's own pages, or the address you set instead. They appear in the footer on tablets and desktops, and at the bottom of the home page on phones, and open in a new tab. Platforms are named in text; no brand logos are bundled.
+
+## Brand: logo and icons
+
+The logo, app icon and colours follow the brand board in `docs/brand/MonKpa brand board.png`: two roof halves and an open door, the wordmark "MonKpa" in Jost Bold ("Mon" in Deep Forest `#012D1D`, "Kpa" in Fresh Green `#006E2D`), tagline "Connecting People to Places."
+
+- **In the app:** `apps/web/src/ui/BrandLogo.tsx` (`BrandSymbol`, `BrandWordmark`, `BrandLockup`) draws the logo in the header, footer, sign-in screen and admin sidebar (white symbol).
+- **Files for printing, social media and partners** (`apps/web/public/brand/`): `monkpa-logo.svg`, `-tagline`, `-stacked`, `-reversed` (white, for dark backgrounds), `-mono` (charcoal), `monkpa-symbol.svg`, `monkpa-app-icon.svg`, plus PNG copies of the logo, reversed logo and app icon.
+- **Browser and phone icons** (`apps/web/public/`): `favicon.ico`, `icon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `badge-96.png` (notification badge) and `manifest.webmanifest`, so phones can add MonKpa to the home screen with its icon.
+- **Link previews:** a listing shared without a photo shows `brand/monkpa-share.png` (1200 x 630).
+- To change a colour or size, edit and run `docs/brand/make_brand_files.py` (needs Python with fontTools; it reads the Jost font from `node_modules`), then render PNGs with `rsvg-convert`.
 
 ## Environment variables
 All are listed with comments in `.env.example`. Important ones: `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `MFA_ENCRYPTION_KEY`, `OTP_MODE`, `WEB_ORIGIN`, `API_PUBLIC_URL`, `WEB_INDEX_FILE`, `SUPER_ADMIN_PHONE`, `JOBS_ENABLED`, `TRUST_PROXY`, `COOKIE_DOMAIN`, `MEDIA_MODE` with `CLOUDINARY_*`, `SMS_PROVIDER` with `ORANGE_*`, `EMAIL_PROVIDER` with `SMTP_*`, `VAPID_*`, and for the later features `REDIS_URL`, `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET`, `PAYMENT_ALLOW_TEST`. The web app reads `VITE_API_URL` at build time.
@@ -268,7 +285,7 @@ Hosting on Railway (MySQL, optional Redis, the API and the web app) is planned a
 - `apps/web`: the React app (`src/pages` screens, `src/ui` shared parts, `src/api.ts` API calls, `public/sw.js` service worker).
 - `apps/api`: the Express API (`src/modules/<area>` routes and rules; `prisma/schema.prisma`, `prisma/migrations`, `prisma/seed.ts`, `prisma/data`).
   - Later features live in `chat`, `reviews`, `payments`, `booking`, `promotions`, `portal`, `ask`, `disputes` and `bulk`; their switches and gates are in `admin/routes.ts` (`FEATURE_ROUTES`).
-- `docs`: the specification (v3.2), `api/openapi.yaml`, `implementation/UI-SPEC-ALIGNMENT.md`, `ops/database-users.sql`.
+- `docs`: the specification (v3.2), the user manual (`MonKpa User Manual.docx` and `USER-MANUAL.md`), `api/openapi.yaml`, `implementation/UI-SPEC-ALIGNMENT.md`, `ops/database-users.sql`.
 - `design-reference`: the original mobile screen exports.
 
 The API base path is `/api/v1`. The only route outside it is the shareable listing page, `/l/...`.

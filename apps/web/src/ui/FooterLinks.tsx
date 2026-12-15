@@ -3,6 +3,7 @@
  * social links". Only filled-in links show; with none set, these parts render nothing.
  * Platforms are named in text (no brand logos are bundled).
  */
+import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { useFooterLinks } from './pilot';
 
@@ -15,12 +16,13 @@ export const SOCIAL: Array<[key: string, label: string]> = [
   ['social.youtube', 'YouTube'],
   ['social.linkedin', 'LinkedIn'],
 ];
-export const COMPANY: Array<[key: string, label: string]> = [
+/** [setting, label, page inside MonKpa used when the setting is empty]. */
+export const COMPANY: Array<[key: string, label: string, builtIn?: string]> = [
   ['footer.about_url', 'About MonKpa'],
-  ['footer.help_url', 'Help centre'],
+  ['footer.help_url', 'Help & FAQ', '/help'],
   ['footer.blog_url', 'News'],
-  ['footer.terms_url', 'Terms of use'],
-  ['footer.privacy_url', 'Privacy policy'],
+  ['footer.terms_url', 'Terms of use', '/terms'],
+  ['footer.privacy_url', 'Privacy policy', '/privacy'],
 ];
 
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -47,21 +49,29 @@ export function SocialLinks({ className = '' }: { className?: string }) {
   );
 }
 
-/** About, help, terms, privacy, news and contact. */
+/**
+ * About, help, terms, privacy, news and contact. Help, Terms and Privacy always show: MonKpa's
+ * own pages, or the addresses the super admin set instead.
+ */
 export function CompanyLinks({ heading = true, className = '', linkClass }: { heading?: boolean; className?: string; linkClass: string }) {
   const links = useFooterLinks();
-  const items = COMPANY.filter(([key]) => links[key]);
+  const items = COMPANY.filter(([key, , builtIn]) => links[key] || builtIn);
   const email = links['footer.contact_email'];
   const phone = links['footer.contact_phone'];
-  if (!items.length && !email && !phone) return null;
   return (
     <nav aria-label="About MonKpa" className={className} data-company-links>
       {heading && <span className="font-title text-title-md text-light-on-surface">MonKpa</span>}
-      {items.map(([key, label]) => (
-        <a key={key} href={links[key]} {...external} className={linkClass}>
-          {label}
-        </a>
-      ))}
+      {items.map(([key, label, builtIn]) =>
+        links[key] ? (
+          <a key={key} href={links[key]} {...external} className={linkClass}>
+            {label}
+          </a>
+        ) : (
+          <Link key={key} to={builtIn!} className={linkClass}>
+            {label}
+          </Link>
+        ),
+      )}
       {email && (
         <a href={`mailto:${email}`} className={`${linkClass} inline-flex items-center gap-1`} data-contact-email>
           <Icon name="mail" className="text-[16px]" /> {email}

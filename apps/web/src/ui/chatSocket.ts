@@ -11,7 +11,7 @@ let users = 0;
 
 export function subscribeChat(onEvent: (event: 'message' | 'changed', conversationId: string) => void): () => void {
   if (!socket) {
-    const url = new URL(API);
+    const url = new URL(API, window.location.origin);
     socket = io(url.origin, { path: `${url.pathname.replace(/\/$/, '')}/realtime`, withCredentials: true, transports: ['websocket', 'polling'], reconnectionDelayMax: 30_000 });
   }
   users += 1;

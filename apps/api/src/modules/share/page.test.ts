@@ -95,8 +95,9 @@ test('no badge without a verification; a hidden listing is not indexed', () => {
   assert.ok(meta.description.startsWith('May no longer be available. L$4,500'));
   const html = injectPage(SHELL, meta);
   assert.match(html, /<meta name="robots" content="noindex"\/>/);
-  assert.ok(!html.includes('og:image'));
-  assert.match(html, /twitter:card" content="summary"/);
+  // No photo: the brand card stands in.
+  assert.equal(meta.imageUrl, 'https://monkpa.com/brand/monkpa-share.png');
+  assert.match(html, /og:image:width" content="1200"/);
 });
 
 test('a missing listing gets a 404 page that is not indexed', () => {

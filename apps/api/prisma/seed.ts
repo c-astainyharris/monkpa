@@ -47,14 +47,17 @@ const RETIRED_KEYS = ['feature.promoted_listings', 'feature.offline_mode'];
 /**
  * Sample rooms for local development, so search, the room page, saved rooms and contact
  * history have something to show. Each says it is a sample. In development (MEDIA_MODE=local)
- * each gets four drawn sample photos from prisma/data/sample-photos, labelled "Sample photo".
+ * each gets the real house photos in prisma/data/sample-photos (first photo is the cover).
  * Not seeded in production.
  */
 const DEMO_LISTINGS = [
   {
     title: 'Spacious single room in Paynesville',
     community: 'Red Light',
-    photos: 'red-light',
+    photos: [
+      ['red-light-sitting-room.jpg', 1200, 800],
+      ['red-light-outside.jpg', 1200, 800],
+    ],
     lat: 6.2853,
     lng: -10.7058,
     priceAmountMinor: 2500,
@@ -72,7 +75,11 @@ const DEMO_LISTINGS = [
   {
     title: 'Self-contained room off Duport Road',
     community: 'Duport Road South',
-    photos: 'duport',
+    photos: [
+      ['duport-room.jpg', 1200, 800],
+      ['duport-outside.jpg', 1200, 900],
+      ['duport-bathroom.jpg', 1024, 768],
+    ],
     lat: 6.2766,
     lng: -10.7324,
     priceAmountMinor: 4500,
@@ -90,7 +97,11 @@ const DEMO_LISTINGS = [
   {
     title: 'Single room with shared bathroom near ELWA',
     community: 'King Gray-ELWA',
-    photos: 'elwa',
+    photos: [
+      ['elwa-room.jpg', 1200, 800],
+      ['elwa-outside.jpg', 592, 444],
+      ['elwa-house.jpg', 1024, 768],
+    ],
     lat: 6.2442,
     lng: -10.6995,
     priceAmountMinor: 450000,
@@ -107,14 +118,17 @@ const DEMO_LISTINGS = [
   },
 ] as const;
 
-const SAMPLE_SCENES = ['1-room', '2-outside', '3-bathroom', '4-compound'];
 const sampleDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'sample-photos');
 
+/** The drawn pictures earlier seeds attached; replaced by the photos above when found. */
+const OLD_DRAWN = ['1-room', '2-outside', '3-bathroom', '4-compound'];
+
 /**
- * Copy the drawn sample photos into the local uploads folder and attach them, when the listing
- * has none. Only with MEDIA_MODE=local: production photos live on Cloudinary.
+ * Copy the sample photos into the local uploads folder and attach them, when the listing has
+ * none (or only the drawn pictures of earlier seeds). Only with MEDIA_MODE=local: production
+ * photos live on Cloudinary.
  */
-async function seedSamplePhotos(listingId: string, key: string) {
+async function seedSamplePhotos(listingId: string, photos: ReadonlyArray<readonly [string, number, number]>) {
   let media: ReturnType<typeof mediaConfig>;
   try {
     media = mediaConfig();
@@ -122,11 +136,17 @@ async function seedSamplePhotos(listingId: string, key: string) {
     return;
   }
   if (media.mode !== 'local') return;
-  if ((await p.listingMedia.count({ where: { listingId } })) > 0) return;
+  const prefix = `local/listings/${listingId}/`;
+  const existing = await p.listingMedia.findMany({ where: { listingId }, select: { id: true, cloudinaryPublicId: true } });
+  const drawn = existing.filter((row) => row.cloudinaryPublicId.startsWith(prefix) && OLD_DRAWN.some((scene) => row.cloudinaryPublicId.endsWith(`-${scene}.jpg`)));
+  if (drawn.length && drawn.length === existing.length) {
+    await p.listingMedia.deleteMany({ where: { id: { in: drawn.map((row) => row.id) } } });
+  } else if (existing.length > 0) {
+    return;
+  }
   const dir = path.join(media.localDir, 'listings', listingId);
   await mkdir(dir, { recursive: true });
-  for (const [index, scene] of SAMPLE_SCENES.entries()) {
-    const file = `${key}-${scene}.jpg`;
+  for (const [index, [file, width, height]] of photos.entries()) {
     const bytes = await readFile(path.join(sampleDir, file));
     await writeFile(path.join(dir, file), bytes);
     await p.listingMedia.create({
@@ -136,8 +156,8 @@ async function seedSamplePhotos(listingId: string, key: string) {
         cloudinaryPublicId: `local/listings/${listingId}/${file}`,
         secureUrl: `${media.publicBaseUrl}/media/listings/${listingId}/${file}`,
         sortOrder: index,
-        width: 1200,
-        height: 900,
+        width,
+        height,
         bytes: bytes.length,
         format: 'jpg',
       },

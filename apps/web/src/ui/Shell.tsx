@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Icon, type IconName } from './Icon';
 import { useLowData } from './state';
+import { BrandLockup } from './BrandLogo';
 
 /**
  * Page frame. On phones it is the 430 px column from the mockups with room for the fixed bar at
@@ -40,17 +41,13 @@ export function LowDataSwitch({ long = false }: { long?: boolean }) {
   );
 }
 
-/** Logo block: home_pin mark, MonKpa, Liberia. */
+/** Logo block: the MonKpa primary logo (symbol and two-colour wordmark). */
 export function Brand() {
   return (
-    <Link to="/" className="flex items-center gap-gutter-sm group" aria-label="MonKpa home">
-      <span className="w-9 h-9 md:w-10 md:h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:-rotate-6">
-        <Icon name="home_pin" className="text-[20px] md:text-[22px]" />
+    <Link to="/" className="flex items-center group shrink-0" aria-label="MonKpa home" data-brand>
+      <span className="transition-transform duration-200 group-hover:-translate-y-0.5">
+        <BrandLockup />
       </span>
-      <div className="flex flex-col">
-        <span className="font-headline text-title-lg md:text-headline-md text-light-primary leading-none">MonKpa</span>
-        <span className="font-body text-body-sm text-light-on-surface-variant leading-none mt-0.5">Liberia</span>
-      </div>
     </Link>
   );
 }
